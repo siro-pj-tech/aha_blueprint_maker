@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>アハ体験・間違い探し青写真メーカー v1.0</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- ヘッダー -->
+    <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 font-extrabold text-white text-lg">
+                    A!
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        アハ体験・間違い探し青写真メーカー
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">v1.0</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">1枚の画像から「15秒モーフィング間違い探し」カセットJSONを錬成</p>
+                </div>
+            </div>
+            <button onclick="toggleHelpModal(true)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition flex items-center gap-1.5">
+                <span>❓ 使い方</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-5xl w-full mx-auto px-4 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 左カラム：設定＆サンプル選択（5カラム） -->
+        <div class="lg:col-span-5 flex flex-col gap-5">
+
+            <!-- STEP 1: サンプル画像選択（サムネイル付きドロップボックス） -->
+            <section class="glass-card rounded-2xl p-5 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">STEP 1. ベース画像（1:1 スクエア）</span>
+                    <label class="cursor-pointer text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-2.5 py-1 rounded-lg transition border border-slate-600 flex items-center gap-1">
+                        <span>📁 自分の画像を読込</span>
+                        <input type="file" id="custom-image-input" accept="image/*" class="hidden" onchange="handleCustomImageUpload(event)">
+                    </label>
+                </div>
+
+                <!-- カスタムドロップダウン（サムネイル付き） -->
+                <div class="relative" id="sample-dropdown-wrapper">
+                    <button type="button" id="dropdown-trigger" onclick="toggleDropdown()" class="w-full flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-indigo-500 transition text-left focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <img id="selected-thumb" src="" alt="サムネイル" class="w-12 h-12 rounded-lg object-cover border border-slate-600 shrink-0 bg-slate-800">
+                            <div class="min-w-0">
+                                <div id="selected-title" class="text-sm font-bold text-white truncate">読み込み中...</div>
+                                <div id="selected-desc" class="text-xs text-slate-400 truncate">サンプルデータを準備しています</div>
+                            </div>
+                        </div>
+                        <svg class="w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200" id="dropdown-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+
+                    <!-- ドロップダウンリスト -->
+                    <div id="dropdown-menu" class="hidden absolute left-0 right-0 mt-2 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-20 overflow-hidden divide-y divide-slate-800">
+                        <!-- JSで動的生成 -->
+                    </div>
+                </div>
+
+                <!-- プレビュー表示（元画像 ＆ 変化イメージ確認） -->
+                <div class="mt-4 bg-slate-950/70 rounded-xl p-3 border border-slate-800">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs text-slate-400 font-medium">組み込み画像プレビュー（1:1）</span>
+                        <span id="image-source-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">初回サンプルデータ内蔵</span>
+                    </div>
+                    <div class="aspect-square w-full max-w-[240px] mx-auto rounded-xl overflow-hidden border-2 border-slate-700 shadow-inner relative bg-slate-900">
+                        <img id="main-preview-img" src="" alt="プレビュー" class="w-full h-full object-cover">
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2.5 leading-relaxed">
+                        ※この画像データが初回テスト用としてJSONに組み込まれます。チャット上で別画像を貼れば、AIが自動で1:1切り抜き＆画像差し替えを行います。
+                    </p>
+                </div>
+            </section>
+
+            <!-- STEP 2: 難易度選択＆ゲームパラメーター切替 -->
+            <section class="glass-card rounded-2xl p-5 shadow-xl">
+                <div class="mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-pink-400">STEP 2. 難易度モード ＆ パラメーター設定</span>
+                </div>
+
+                <!-- 難易度切り替えボタン -->
+                <div class="grid grid-cols-2 gap-2.5 mb-4">
+                    <button type="button" id="btn-diff-normal" onclick="setDifficulty('NORMAL')" class="p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-indigo-600/20 border-indigo-500 text-white shadow-lg shadow-indigo-500/10">
+                        <div class="flex items-center justify-between w-full mb-1">
+                            <span class="font-extrabold text-sm tracking-wide">NORMAL</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500 text-white font-bold">標準</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-snug">色変更×3 ＋ 追加×1 ＋ 消去×1<br><span class="text-indigo-300">（うち1箇所は超高難易度）</span></p>
+                    </button>
+
+                    <button type="button" id="btn-diff-hard" onclick="setDifficulty('HARD')" class="p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-slate-900/60 border-slate-700 text-slate-400 hover:border-slate-500">
+                        <div class="flex items-center justify-between w-full mb-1">
+                            <span class="font-extrabold text-sm tracking-wide">HARD</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-pink-600 text-white font-bold">上級</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-snug">色変更×3 ＋ 柄・模様変更×2<br><span class="text-pink-300">（増減なしの純粋アハ体験）</span></p>
+                    </button>
+                </div>
+
+                <!-- 詳細パラメーター調整（JSONに組み込まれる設計値） -->
+                <div class="space-y-3 pt-3 border-t border-slate-800 text-xs">
+                    <div class="flex items-center justify-between">
+                        <label for="param-tolerance" class="text-slate-300 font-medium">判定許容率（赤丸の重なり基準）</label>
+                        <select id="param-tolerance" onchange="updateBlueprintJSON()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
+                            <option value="0.20">20%（甘め・初心者向け）</option>
+                            <option value="0.35" selected>35%（標準・NORMAL推奨）</option>
+                            <option value="0.50">50%（厳しめ・HARD推奨）</option>
+                            <option value="0.75">75%（ピンポイント）</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <label for="param-zoom-phase" class="text-slate-300 font-medium">救済ズーム開始フェーズ</label>
+                        <select id="param-zoom-phase" onchange="updateBlueprintJSON()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
+                            <option value="3">PHASE 3 から（早め救済）</option>
+                            <option value="4" selected>PHASE 4 から（標準・40%拡大）</option>
+                            <option value="5">PHASE 5 から（粘り強め）</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <label for="param-clear-msg" class="text-slate-300 font-medium">クリア時メッセージ</label>
+                        <input type="text" id="param-clear-msg" value="全5箇所発見！素晴らしい観察眼です！" oninput="updateBlueprintJSON()" class="w-48 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 右カラム：青写真JSON出力＆アクション（7カラム） -->
+        <div class="lg:col-span-7 flex flex-col gap-5">
+            <section class="glass-card rounded-2xl p-5 shadow-xl flex-1 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">STEP 3. 青写真カセット（JSON）出力</span>
+                        <h2 class="text-sm font-bold text-white mt-0.5">AIゲーム錬成用マスターデータ（画像＋全仕様内蔵）</h2>
+                    </div>
+
+                    <!-- コピー ＆ JSON保存ボタン -->
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="copyBlueprintJSON()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5">
+                            <span>📋 JSONをコピー</span>
+                        </button>
+                        <button type="button" onclick="downloadBlueprintJSON()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold shadow-lg shadow-emerald-600/30 transition flex items-center gap-1.5">
+                            <span>💾 JSONファイルへ保存</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- JSONプレビューエリア -->
+                <div class="relative flex-1 flex flex-col min-h-[340px]">
+                    <textarea id="json-output" readonly class="w-full flex-1 bg-slate-950 text-emerald-300 font-mono text-[11px] leading-relaxed p-4 rounded-xl border border-slate-800 focus:outline-none resize-none" spellcheck="false"></textarea>
+                    <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                        <span id="json-size-info">データサイズ: 計算中...</span>
+                        <span>※Base64画像データを含む完全自己完結カセット形式</span>
+                    </div>
+                </div>
+
+                <!-- 次のステップ案内バナー -->
+                <div class="mt-4 p-3.5 rounded-xl bg-indigo-950/50 border border-indigo-500/30 flex items-start gap-3">
+                    <div class="text-lg leading-none mt-0.5">💡</div>
+                    <div class="text-xs text-slate-300 leading-relaxed">
+                        <strong class="text-indigo-300">遊び方・画像更新フロー：</strong><br>
+                        1. コピーまたは保存した <code class="text-emerald-300 bg-slate-900 px-1.5 py-0.5 rounded">aha_blueprint.json</code> をGeminiのチャットに貼り付けて送信すると、内蔵サンプル画像でゲームが起動します。<br>
+                        2. 2回目以降は、チャット欄に<strong>好きな写真やイラストを1枚添付して「この画像に更新して作り直して」と送るだけ</strong>で、AIが自動で1:1切り抜き＆間違い画像を生成して新しいゲームに作り直します！
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 border border-emerald-500/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="toast-message">コピーしました</span>
+        </div>
+    </div>
+
+    <!-- 使い方ヘルプモーダル -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h3 class="text-base font-bold text-white">アハ体験・間違い探し青写真メーカーとは？</h3>
+                <button onclick="toggleHelpModal(false)" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <p><strong>1. APIキー不要のカセットJSON方式：</strong><br>ゲームエンジンの全仕様（15秒モーフィング・操作ロック・Repeat / Judge / give up ボタン・4フェーズ目からの40%自動ズーム・白丸履歴）と初回サンプル画像を1つのJSONファイルに出力します。</p>
+                <p><strong>2. 自分の写真やイラストで無限に遊べる：</strong><br>一度GeminiにこのJSONを渡してゲーム化したあとは、チャット上で好きな画像を1枚貼るだけでAIが自動的に1:1正方形クロップと5箇所の変化生成を行い、ゲームを更新してくれます。</p>
+                <p><strong>3. 2つの難易度モード：</strong><br>・<strong>NORMAL：</strong>色変更3＋追加1＋消去1（1箇所は超高難易度）<br>・<strong>HARD：</strong>色変更3＋柄変更2（増減なしの純粋アハ体験）</p>
+            </div>
+            <div class="mt-5 text-right">
+                <button onclick="toggleHelpModal(false)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. デフォルトサンプル3種の設定（添付された3枚の画像ファイルを参照）
+        // =========================================================================
+        const SAMPLE_PRESETS = [];
+        let selectedSampleIndex = 0;
+        let currentDifficulty = 'NORMAL';
+        let customUploadedSample = null;
+
+        /**
+         * 添付された3枚のサンプル画像（sample1.jpeg / sample2.jpg / sample3.jpeg）を
+         * 1:1 スクエア画像データとして読み込む（未配置時のみフォールバック生成）
+         */
+        async function generateDefaultSamples() {
+            const specs = [
+                {
+                    id: "sample_1",
+                    title: "サンプル1：うたた寝と茶トラ猫",
+                    desc: "ベッドの寝顔・茶トラ猫・ナイトスタンドの実写風構図",
+                    src: "sample1.jpeg",
+                    fallbackFn: renderFallbackSample1
+                },
+                {
+                    id: "sample_2",
+                    title: "サンプル2：和室の歯車着物と魔導書",
+                    desc: "銀髪ボブの少女・歯車柄の着物・文机とダイスの構図",
+                    src: "sample2.jpg",
+                    fallbackFn: renderFallbackSample2
+                },
+                {
+                    id: "sample_3",
+                    title: "サンプル3：1秒チャージ！ジャストスラッシュ",
+                    desc: "サイバーナイトの剣士・斬撃エフェクト・UI満載のゲーム画面構図",
+                    src: "sample3.jpeg",
+                    fallbackFn: renderFallbackSample3
+                }
+            ];
+
+            for (const spec of specs) {
+                const dataUrl = await loadAndSquareCropImage(spec.src, spec.fallbackFn);
+                SAMPLE_PRESETS.push({
+                    id: spec.id,
+                    title: spec.title,
+                    desc: spec.desc,
+                    fileName: spec.src,
+                    dataUrl
+                });
+            }
+        }
+
+        /**
+         * 指定された画像パスを1:1（512x512）のDataURLに変換して返す
+         */
+        function loadAndSquareCropImage(src, fallbackFn) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => {
+                    try {
+                        const size = Math.min(img.width, img.height);
+                        const sx = (img.width - size) / 2;
+                        const sy = (img.height - size) / 2;
+                        const c = document.createElement('canvas');
+                        c.width = 512;
+                        c.height = 512;
+                        const ctx = c.getContext('2d');
+                        ctx.drawImage(img, sx, sy, size, size, 0, 0, 512, 512);
+                        resolve(c.toDataURL('image/jpeg', 0.9));
+                    } catch (e) {
+                        resolve(fallbackFn());
+                    }
+                };
+                img.onerror = () => {
+                    resolve(fallbackFn());
+                };
+                img.src = src;
+            });
+        }
+
+        function renderFallbackSample1() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('sample1.jpeg', 256, 250);
+            ctx.font = '14px sans-serif';
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillText('うたた寝と茶トラ猫（同フォルダに配置で自動読込）', 256, 282);
+            return c.toDataURL('image/png');
+        }
+
+        function renderFallbackSample2() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#3f2e26';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('sample2.jpg', 256, 250);
+            ctx.font = '14px sans-serif';
+            ctx.fillStyle = '#fde68a';
+            ctx.fillText('和室の歯車着物と魔導書（同フォルダに配置で自動読込）', 256, 282);
+            return c.toDataURL('image/png');
+        }
+
+        function renderFallbackSample3() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1e1b4b';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('sample3.jpeg', 256, 250);
+            ctx.font = '14px sans-serif';
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillText('1秒チャージ！ジャストスラッシュ（同フォルダに配置で自動読込）', 256, 282);
+            return c.toDataURL('image/png');
+        }
+
+        // =========================================================================
+        // 2. UI操作（サムネイル付きドロップダウン・画像アップロード・難易度切替）
+        // =========================================================================
+        function renderDropdownMenu() {
+            const menu = document.getElementById('dropdown-menu');
+            menu.innerHTML = '';
+
+            const allItems = customUploadedSample ? [customUploadedSample, ...SAMPLE_PRESETS] : SAMPLE_PRESETS;
+
+            allItems.forEach((item, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-full flex items-center gap-3 p-2.5 text-left hover:bg-slate-800 transition ${idx === selectedSampleIndex ? 'bg-indigo-950/60' : ''}`;
+                btn.onclick = () => {
+                    selectSample(idx);
+                    toggleDropdown(false);
+                };
+
+                btn.innerHTML = `
+                    <img src="${item.dataUrl}" alt="${item.title}" class="w-11 h-11 rounded-lg object-cover border border-slate-600 shrink-0 bg-slate-950">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-white truncate">${item.title}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${item.desc}</div>
+                    </div>
+                    ${idx === selectedSampleIndex ? '<span class="text-indigo-400 text-xs font-bold">✔</span>' : ''}
+                `;
+                menu.appendChild(btn);
+            });
+        }
+
+        function selectSample(idx) {
+            const allItems = customUploadedSample ? [customUploadedSample, ...SAMPLE_PRESETS] : SAMPLE_PRESETS;
+            selectedSampleIndex = idx;
+            const current = allItems[idx];
+
+            document.getElementById('selected-thumb').src = current.dataUrl;
+            document.getElementById('selected-title').innerText = current.title;
+            document.getElementById('selected-desc').innerText = current.desc;
+            document.getElementById('main-preview-img').src = current.dataUrl;
+
+            const badge = document.getElementById('image-source-badge');
+            if (current.id === 'custom_upload') {
+                badge.innerText = "カスタム画像内蔵（1:1自動クロップ済）";
+                badge.className = "text-[10px] px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 border border-pink-500/30";
+            } else {
+                badge.innerText = "初回サンプルデータ内蔵";
+                badge.className = "text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+            }
+
+            renderDropdownMenu();
+            updateBlueprintJSON();
+        }
+
+        function toggleDropdown(forceState) {
+            const menu = document.getElementById('dropdown-menu');
+            const arrow = document.getElementById('dropdown-arrow');
+            const isHidden = menu.classList.contains('hidden');
+            const nextShow = typeof forceState === 'boolean' ? forceState : isHidden;
+
+            if (nextShow) {
+                menu.classList.remove('hidden');
+                arrow.classList.add('rotate-180');
+            } else {
+                menu.classList.add('hidden');
+                arrow.classList.remove('rotate-180');
+            }
+        }
+
+        // 外側クリックでドロップダウンを閉じる
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('sample-dropdown-wrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                toggleDropdown(false);
+            }
+        });
+
+        /**
+         * ユーザー画像をアップロードした際、中央を1:1（512x512）にクロップしてサンプルの先頭に追加
+         */
+        function handleCustomImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const size = Math.min(img.width, img.height);
+                    const sx = (img.width - size) / 2;
+                    const sy = (img.height - size) / 2;
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 512;
+                    canvas.height = 512;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, sx, sy, size, size, 0, 0, 512, 512);
+
+                    customUploadedSample = {
+                        id: "custom_upload",
+                        title: `読込画像：${file.name}`,
+                        desc: "中央1:1自動スクエア切り抜き済み",
+                        dataUrl: canvas.toDataURL('image/jpeg', 0.88)
+                    };
+
+                    selectSample(0);
+                    showToast("画像を1:1スクエアに切り抜いてセットしました");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /**
+         * 難易度モード切り替え（NORMAL / HARD）＋ 推奨判定許容率の連動
+         */
+        function setDifficulty(mode) {
+            currentDifficulty = mode;
+            const btnNormal = document.getElementById('btn-diff-normal');
+            const btnHard = document.getElementById('btn-diff-hard');
+            const toleranceSelect = document.getElementById('param-tolerance');
+
+            if (mode === 'NORMAL') {
+                btnNormal.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-indigo-600/20 border-indigo-500 text-white shadow-lg shadow-indigo-500/10";
+                btnHard.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-slate-900/60 border-slate-700 text-slate-400 hover:border-slate-500";
+                toleranceSelect.value = "0.35";
+            } else {
+                btnHard.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-pink-600/20 border-pink-500 text-white shadow-lg shadow-pink-500/10";
+                btnNormal.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-slate-900/60 border-slate-700 text-slate-400 hover:border-slate-500";
+                toleranceSelect.value = "0.50";
+            }
+
+            updateBlueprintJSON();
+        }
+
+        // =========================================================================
+        // 3. マスターブループリントJSONの構築（全ゲームエンジン仕様＋初回画像データ）
+        // =========================================================================
+        function updateBlueprintJSON() {
+            const allItems = customUploadedSample ? [customUploadedSample, ...SAMPLE_PRESETS] : SAMPLE_PRESETS;
+            const activeSample = allItems[selectedSampleIndex] || SAMPLE_PRESETS[0];
+
+            const tolerance = parseFloat(document.getElementById('param-tolerance').value);
+            const zoomStartPhase = parseInt(document.getElementById('param-zoom-phase').value, 10);
+            const clearMessage = document.getElementById('param-clear-msg').value.trim() || "全5箇所発見！おめでとうございます！";
+
+            const difficultyRule = currentDifficulty === 'NORMAL'
+                ? {
+                    mode: "NORMAL",
+                    breakdown: {
+                        color_changes: 3,
+                        item_additions: 1,
+                        item_removals: 1
+                    },
+                    description: "色変更3箇所・アイテム追加1箇所・アイテム消去1箇所（計5箇所）。うち1箇所（rank: 5）は同系色や背景端の超高難易度枠とする。"
+                }
+                : {
+                    mode: "HARD",
+                    breakdown: {
+                        color_changes: 3,
+                        pattern_texture_changes: 2
+                    },
+                    description: "物の増減なし。色変更3箇所・柄や模様の変更2箇所（計5箇所）。うち1箇所（rank: 5）は極めて気づきにくい超高難易度枠とする。"
+                };
+
+            const blueprint = {
+                blueprint_meta: {
+                    app_name: "アハ体験・間違い探しメーカー",
+                    version: "1.0.0",
+                    workflow_instruction: [
+                        "このJSONは『アハ体験・間違い探しゲーム』のマスターブループリント（設計図兼初回データカセット）です。",
+                        "1. 初回起動時：embedded_image_asset.base_image_data_url の1:1正方形画像を元画像として使用し、difficulty_config に従って5箇所の変化を加えた『変化後1:1画像』を生成した上で、単一HTMLのプレイ可能ゲームをCanvasに出力してください。",
+                        "2. 画像更新時：ユーザーがチャット欄に新しい画像を添付して送信した場合は、AIが自動で主役エリアを1:1（正方形）に切り抜いて base_image_data_url を更新し、同様に5箇所変化画像とゲームHTMLを再構築してください。"
+                    ]
+                },
+                game_parameters: {
+                    aspect_ratio: "1:1",
+                    morph_duration_seconds: 15,
+                    total_differences: 5,
+                    difficulty_config: difficultyRule,
+                    judgment_overlap_ratio: tolerance,
+                    rescue_zoom_config: {
+                        start_phase: zoomStartPhase,
+                        target_area_coverage: 0.40,
+                        order: "rank_1_to_5_easiest_first"
+                    },
+                    clear_message: clearMessage
+                },
+                ui_and_state_machine_spec: {
+                    layout: "スマホ縦画面最適化。上部にHUD（PHASE数・正解数 0/5）、中央に1:1スクエアCanvas、その下に操作ガイド文（タップで赤丸配置 / ドラッグ移動 / ダブルタップで赤丸消去）、最下部に上段横並び2ボタン［Repeat］［Judge］と下段横長1ボタン［give up］を配置。",
+                    states: {
+                        PHASE_PROGRESS: {
+                            duration_sec: 15,
+                            visual: "元画像から変化後画像へ15秒かけてゆっくりアルファブレンド（モーフィング）する。発見済み箇所は白丸（または白いチェックマーク）で固定表示。",
+                            controls: "画面タップ・ドラッグおよび［Repeat］［Judge］［give up］の3ボタンすべてロック。"
+                        },
+                        THINKING_TIME: {
+                            trigger: "15秒モーフィング完了後に自動移行",
+                            controls: "［Repeat］と［give up］のロックを解除。画面タップで固定サイズの赤丸を1個だけ配置可能。ドラッグで移動、ダブルタップで消去。赤丸が1個配置された瞬間に［Judge］のロックを解除。"
+                        },
+                        JUDGE_RESULT: {
+                            trigger: "［Judge］ボタン押下時",
+                            behavior: "judgment_overlap_ratio 以上の重なりで正解判定。画面前面に大きく『◯』または『✕』をWeb Audio API効果音と変化の解説文付きでオーバーレイ表示。画面タップでTHINKING_TIMEへ戻る（正解時は正解数+1＆白丸確定、5箇所達成でCLEARリザルトへ）。"
+                        },
+                        REPEAT_AND_ZOOM: {
+                            trigger: "［Repeat］ボタン押下時",
+                            behavior: "PHASEを+1してPHASE_PROGRESS（15秒モーフィング）を再開。PHASEが rescue_zoom_config.start_phase 以上の場合、未発見箇所のうち一番簡単な順（rank 1→5）に変化箇所が画面の40%を占める倍率まで自動ズームする。"
+                        },
+                        GIVE_UP_AND_RESULT: {
+                            give_up: "未発見を含む全5箇所の正解位置を赤枠で囲んで表示し、画面タップ待機後にリザルトへ。",
+                            result: "クリアフェーズ数・正解数・clear_messageを表示し、カウントをリセットして最初から遊べる［リトライ］ボタンを配置。"
+                        }
+                    }
+                },
+                embedded_image_asset: {
+                    sample_id: activeSample.id,
+                    sample_title: activeSample.title,
+                    crop_mode: "1:1_square",
+                    base_image_data_url: activeSample.dataUrl
+                }
+            };
+
+            const jsonStr = JSON.stringify(blueprint, null, 2);
+            const outputEl = document.getElementById('json-output');
+            outputEl.value = jsonStr;
+
+            const kbSize = (new Blob([jsonStr]).size / 1024).toFixed(1);
+            document.getElementById('json-size-info').innerText = `データサイズ: 約 ${kbSize} KB（画像データ内蔵）`;
+        }
+
+        // =========================================================================
+        // 4. クリップボードコピー ＆ ファイルダウンロード保存
+        // =========================================================================
+        function copyBlueprintJSON() {
+            const textarea = document.getElementById('json-output');
+            textarea.select();
+            textarea.setSelectionRange(0, 999999);
+            try {
+                document.execCommand('copy');
+                showToast("青写真JSON（画像データ内蔵）をコピーしました！");
+            } catch (err) {
+                showToast("コピーに失敗しました。手動で選択してコピーしてください。");
+            }
+            window.getSelection().removeAllRanges();
+        }
+
+        function downloadBlueprintJSON() {
+            const jsonStr = document.getElementById('json-output').value;
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const diffTag = currentDifficulty.toLowerCase();
+            a.href = url;
+            a.download = `aha_blueprint_${diffTag}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`aha_blueprint_${diffTag}.json を保存しました！`);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function toggleHelpModal(show) {
+            const modal = document.getElementById('help-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        // 初期化実行
+        window.onload = async function() {
+            await generateDefaultSamples();
+            selectSample(0);
+        };
+    </script>
+</body>
+</html>
