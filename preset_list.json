@@ -1,0 +1,20 @@
+[
+  {
+    "id": "sample_normal_01",
+    "name": "サンプル1：縁側で猫と一緒にまどろむ女性",
+    "file": "aha_cassette_normal_sample1.json",
+    "difficulty": "NORMAL"
+  },
+  {
+    "id": "sample_normal_02",
+    "name": "サンプル2：一秒の掃除人コンセプト画像",
+    "file": "aha_cassette_normal_sample2.json",
+    "difficulty": "NORMAL"
+  },
+  {
+    "id": "sample_hard_03",
+    "name": "サンプル3：十六夜カラクリの館",
+    "file": "aha_cassette_hard_sample3.json",
+    "difficulty": "HARD"
+  }
+]

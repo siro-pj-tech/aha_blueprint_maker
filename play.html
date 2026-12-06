@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>アハ体験！青写真メーカー V4.0（体験）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .glass-card {
+            background: rgba(24, 34, 53, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .game-canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- 共通ナビゲーションヘッダー（3アプリ分割連携） -->
+    <header class="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-emerald-500/30 font-extrabold text-white text-lg">
+                    🎮
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
+                        アハ体験！青写真メーカー
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">V4.0</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">プリセットや自作カセットJSONを読み込んで、アハ体験間違い探しをプレイできます。</p>
+                </div>
+            </div>
+
+            <!-- 共通タブナビゲーション（試作 / 編集 / 体験） -->
+            <nav aria-label="アプリモード切替" class="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800 text-xs font-bold">
+                <a href="index.html" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition flex items-center gap-1.5">
+                    <span>🧪 試作</span>
+                </a>
+                <a href="editor.html" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition flex items-center gap-1.5">
+                    <span>🛠️ 編集</span>
+                </a>
+                <a href="play.html" aria-current="page" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white shadow-sm flex items-center gap-1.5">
+                    <span>🎮 体験</span>
+                </a>
+            </nav>
+
+            <button type="button" onclick="returnToTitle()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition">
+                🏠 タイトルへ
+            </button>
+        </div>
+    </header>
+
+    <!-- メインエリア -->
+    <main class="max-w-3xl w-full mx-auto px-4 py-6 flex-1 flex flex-col items-center justify-center">
+
+        <!-- 画面1：タイトル・カセット選択画面 -->
+        <section id="screen-title" class="w-full glass-card rounded-2xl p-6 shadow-2xl space-y-5">
+            <div class="text-center space-y-1">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">AHA_BLUEPRINT_MAKER V4.0</span>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white">問題カセットを選んでスタート</h2>
+                <p class="text-xs text-slate-400">GitHub上のプリセットリスト（<code class="text-cyan-300">preset_list.json</code>）またはローカルのカセットJSONファイルから遊べます。</p>
+            </div>
+
+            <!-- プリセットリスト（preset_list.json）選択 -->
+            <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <label for="preset-select" class="text-xs font-bold text-cyan-300">🌐 サンプル・プリセット選択（preset_list.json）</label>
+                    <span id="preset-status" class="text-[10px] text-slate-400">読込中...</span>
+                </div>
+                <div class="flex gap-2">
+                    <select id="preset-select" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500">
+                        <option value="">(プリセットを選択するか、下のJSONファイルを読込)</option>
+                    </select>
+                    <button type="button" onclick="startFromPreset()" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg shadow-cyan-600/25 transition shrink-0">
+                        ▶ プリセット開始
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-500">※ローカルファイルをダブルクリックで開いた場合はブラウザ制限により <code class="text-slate-400">preset_list.json</code> を取得できないことがあるため、その際は下のJSON読込をご利用ください。</p>
+            </div>
+
+            <!-- ローカル配布カセットJSON読込 -->
+            <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-2.5">
+                <label for="cassette-file-input" class="text-xs font-bold text-amber-300 block">📦 自作・共有カセットJSONファイル（Base64同梱）を読み込む</label>
+                <input type="file" id="cassette-file-input" accept=".json" onchange="handleCassetteFileUpload(this)" class="block w-full text-xs text-slate-300 file:mr-3 file:py-2.5 px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-500 cursor-pointer">
+            </div>
+
+            <div id="title-error" class="hidden p-3 rounded-xl bg-rose-950/70 border border-rose-500/50 text-rose-300 text-xs font-bold"></div>
+        </section>
+
+        <!-- 画面2：ゲームプレイ画面 -->
+        <section id="screen-play" class="hidden w-full flex flex-col items-center gap-3">
+            <!-- ステータスバー＆タイムバー -->
+            <div class="w-full max-w-[520px] glass-card rounded-xl px-4 py-2.5 flex flex-col gap-2 text-xs font-bold">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <span id="hud-stage" class="text-cyan-300">STAGE 1/3</span>
+                        <span id="hud-phase" class="text-amber-300">PHASE 1</span>
+                        <span id="hud-diff" class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px]">NORMAL</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="hud-found" class="text-emerald-400">発見: 0 / 5</span>
+                        <span id="hud-timer" class="font-mono text-white bg-slate-900 px-2 py-0.5 rounded border border-slate-700">15.0s</span>
+                    </div>
+                </div>
+
+                <!-- モーフィング／選択中を一目で区別するタイムバー -->
+                <div class="space-y-1">
+                    <div class="w-full h-2.5 rounded-full bg-slate-900 border border-slate-700/80 overflow-hidden shadow-inner">
+                        <div id="time-progress-bar" class="h-full w-0 rounded-full transition-none" style="background: linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #10b981 100%);"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] font-semibold">
+                        <span id="time-bar-state-badge" class="inline-flex items-center gap-1.5 text-amber-300">
+                            <span id="time-bar-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span id="time-bar-label">待機中</span>
+                        </span>
+                        <span id="time-bar-sub" class="font-mono text-slate-400">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1:1 ゲームキャンバス -->
+            <div class="relative w-full max-w-[520px] aspect-square rounded-2xl overflow-hidden border-2 border-slate-700 bg-slate-950 shadow-2xl">
+                <canvas id="play-canvas" width="600" height="600" class="w-full h-full block game-canvas"></canvas>
+
+                <!-- 開幕カウントダウン（3→2→1→START!） -->
+                <div id="countdown-overlay" class="hidden absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center z-20 pointer-events-none">
+                    <div id="countdown-text" class="text-6xl font-black tracking-wider text-amber-400 drop-shadow-lg transition-transform duration-300">3</div>
+                    <div class="text-xs text-slate-300 mt-2">変化を見逃さないでください…</div>
+                </div>
+
+                <!-- 暗転フェード幕（パカパカ法ネタバレ防止） -->
+                <div id="blackout-overlay" class="absolute inset-0 bg-black opacity-0 pointer-events-none transition-opacity duration-450 z-20" style="transition-duration: 450ms;"></div>
+
+                <!-- 判定（◯ / ✕）オーバーレイ -->
+                <div id="judge-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center z-30 cursor-pointer" onclick="dismissJudgeOverlay()">
+                    <div id="judge-mark" class="text-7xl font-black mb-2">◯</div>
+                    <div id="judge-title" class="text-lg font-extrabold text-white mb-1">正解！</div>
+                    <div id="judge-commentary" class="text-xs text-slate-200 bg-slate-900/90 border border-slate-700 rounded-xl p-3 max-w-sm leading-relaxed"></div>
+                    <div class="text-[11px] text-slate-400 mt-4">画面をタップして続ける</div>
+                </div>
+            </div>
+
+            <!-- 操作ガイド＆3ボタン（Repeat / Judge / give up） -->
+            <div class="w-full max-w-[520px] space-y-2">
+                <p class="text-[11px] text-center text-slate-400">タップで赤丸配置 / ドラッグ移動 / ダブルタップで赤丸消去</p>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button type="button" id="btn-repeat" onclick="onRepeatClicked()" disabled class="py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-extrabold transition shadow">
+                        🔁 Repeat
+                    </button>
+                    <button type="button" id="btn-judge" onclick="onJudgeClicked()" disabled class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-extrabold transition shadow">
+                        🎯 Judge
+                    </button>
+                    <button type="button" id="btn-giveup" onclick="onGiveUpClicked()" disabled class="py-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-extrabold transition shadow">
+                        🏳️ give up
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 画面3：ステージリザルト／全制覇画面 -->
+        <section id="screen-result" class="hidden w-full max-w-md glass-card rounded-2xl p-6 shadow-2xl text-center space-y-4">
+            <span id="result-badge" class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">STAGE CLEAR</span>
+            <h2 id="result-title" class="text-xl font-extrabold text-white">ステージクリア！</h2>
+            <p id="result-message" class="text-xs text-slate-300 leading-relaxed"></p>
+
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs space-y-1 text-left">
+                <div>クリアフェーズ: <strong id="res-phases" class="text-cyan-300">PHASE 1</strong></div>
+                <div>発見数: <strong id="res-found" class="text-emerald-400">5 / 5 箇所</strong></div>
+            </div>
+
+            <div id="res-explanations" class="text-left text-[11px] bg-slate-950/70 border border-slate-800 rounded-xl p-3 max-h-40 overflow-y-auto space-y-1.5"></div>
+
+            <div class="flex flex-col gap-2.5 pt-1">
+                <button type="button" id="btn-next-stage" onclick="goNextStage()" class="hidden w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-lg transition">
+                    ▶ 次の問題へ
+                </button>
+                <button type="button" id="btn-retry-stage" onclick="retryCurrentStage()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-lg transition">
+                    🔄 この問題にリトライ
+                </button>
+                <button type="button" id="btn-reshuffle-all" onclick="reshuffleDeck()" class="hidden w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-lg transition">
+                    🔀 3問を再シャッフルして遊ぶ
+                </button>
+                <button type="button" onclick="returnToTitle()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">
+                    🏠 タイトル・カセット選択へ戻る
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Web Audio API 効果音
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        function ensureAudio() {
+            if (!audioCtx) audioCtx = new AudioCtx();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playTone(freq, duration = 0.12, type = 'sine') {
+            try {
+                ensureAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        // ゲーム状態管理
+        const state = {
+            cassette: null,
+            baseImg: null,
+            deck: [], // [{ variantImg, differences, foundIndices }]
+            currentDeckIdx: 0,
+            completedCount: 0,
+            phase: 1,
+            modeState: 'IDLE', // MORPHING | THINKING | JUDGING | TRANSITIONING
+            morphProgress: 0, // 0.0 -> 1.0
+            morphElapsed: 0,
+            lastTick: 0,
+            redMarker: null, // { x, y, size }
+            isDraggingMarker: false,
+            zoomView: { scale: 1, cx: 0.5, cy: 0.5 }
+        };
+
+        // 起動時に preset_list.json を読み込み
+        window.addEventListener('DOMContentLoaded', loadPresetList);
+
+        async function loadPresetList() {
+            const select = document.getElementById('preset-select');
+            const status = document.getElementById('preset-status');
+            try {
+                const res = await fetch('preset_list.json', { cache: 'no-store' });
+                if (!res.ok) throw new Error('preset_list.json not found');
+                const list = await res.json();
+                if (!Array.isArray(list) || list.length === 0) {
+                    status.innerText = 'プリセット0件';
+                    return;
+                }
+                list.forEach((item, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = item.file || item.url || '';
+                    opt.textContent = item.name || item.title || item.file || `プリセット ${idx + 1}`;
+                    if (idx === 0) opt.selected = true;
+                    select.appendChild(opt);
+                });
+                status.innerText = `${list.length}件読込済`;
+            } catch (err) {
+                status.innerText = 'ローカル制限または未配置';
+            }
+        }
+
+        async function startFromPreset() {
+            const url = document.getElementById('preset-select').value;
+            if (!url) {
+                showTitleError('プリセットを選択してください。');
+                return;
+            }
+            hideTitleError();
+            try {
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const cassetteJson = await res.json();
+                await initCassetteAndPlay(cassetteJson);
+            } catch (err) {
+                showTitleError(`プリセット（${url}）の読み込みに失敗しました: ${err.message}`);
+            }
+        }
+
+        function handleCassetteFileUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            hideTitleError();
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const cassetteJson = JSON.parse(e.target.result);
+                    await initCassetteAndPlay(cassetteJson);
+                } catch (err) {
+                    showTitleError(`JSONカセットの解析に失敗しました: ${err.message}`);
+                }
+            };
+            reader.readAsText(file);
+            input.value = '';
+        }
+
+        function showTitleError(msg) {
+            const el = document.getElementById('title-error');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function hideTitleError() {
+            document.getElementById('title-error').classList.add('hidden');
+        }
+
+        function loadImageFromDataUrl(url) {
+            return new Promise((resolve, reject) => {
+                if (!url) return reject(new Error('画像データがありません'));
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error('画像のデコードに失敗しました'));
+                img.src = url;
+            });
+        }
+
+        async function initCassetteAndPlay(cassetteJson) {
+            const baseUrl = cassetteJson?.assets?.base_image?.data_url || cassetteJson?.assets?.base_image?.data;
+            const variantsRaw = cassetteJson?.assets?.variants || [];
+            const validVariants = variantsRaw.filter(v => v && (v.data_url || v.data));
+
+            if (!baseUrl || validVariants.length === 0) {
+                showTitleError('カセットJSONに元画像または変化後画像が含まれていません。');
+                return;
+            }
+
+            state.cassette = cassetteJson;
+            state.baseImg = await loadImageFromDataUrl(baseUrl);
+
+            const loadedDeck = [];
+            for (const v of validVariants) {
+                const vImg = await loadImageFromDataUrl(v.data_url || v.data);
+                const diffs = Array.isArray(v.differences) ? v.differences.map(d => ({ ...d })) : [];
+                loadedDeck.push({
+                    patternId: v.pattern_id || 'pattern',
+                    variantImg: vImg,
+                    differences: diffs,
+                    foundIndices: new Set()
+                });
+            }
+
+            state.deck = shuffleArray(loadedDeck);
+            state.currentDeckIdx = 0;
+            state.completedCount = 0;
+
+            switchScreen('screen-play');
+            await startStageWithCountdown(0, true);
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function switchScreen(targetId) {
+            ['screen-title', 'screen-play', 'screen-result'].forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', id !== targetId);
+            });
+        }
+
+        function returnToTitle() {
+            state.modeState = 'IDLE';
+            switchScreen('screen-title');
+        }
+
+        // 開幕「3→2→1→START!」カウントダウン（低明度・低コントラスト待機→通常復帰）
+        async function startStageWithCountdown(deckIdx, resetFound = true) {
+            state.currentDeckIdx = deckIdx;
+            const stage = state.deck[deckIdx];
+            if (resetFound) stage.foundIndices.clear();
+
+            state.phase = 1;
+            state.redMarker = null;
+            state.zoomView = { scale: 1, cx: 0.5, cy: 0.5 };
+            state.morphProgress = 0;
+            state.morphElapsed = 0;
+            state.modeState = 'TRANSITIONING';
+            setActionButtonsEnabled(false, false, false);
+            updateHud();
+
+            const canvas = document.getElementById('play-canvas');
+            canvas.style.filter = 'brightness(0.35) contrast(0.75)';
+            drawScene();
+
+            const cdOverlay = document.getElementById('countdown-overlay');
+            const cdText = document.getElementById('countdown-text');
+            cdOverlay.classList.remove('hidden');
+
+            const steps = [
+                { label: '3', freq: 523.25, wait: 750 },
+                { label: '2', freq: 587.33, wait: 750 },
+                { label: '1', freq: 659.25, wait: 750 },
+                { label: 'START!', freq: 880.0, wait: 500 }
+            ];
+
+            for (const step of steps) {
+                cdText.textContent = step.label;
+                playTone(step.freq, 0.14, 'triangle');
+                await sleep(step.wait);
+            }
+
+            cdOverlay.classList.add('hidden');
+            canvas.style.filter = 'brightness(1) contrast(1)';
+            beginMorphingPhase();
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function beginMorphingPhase() {
+            state.morphElapsed = 0;
+            state.morphProgress = 0;
+            state.redMarker = null;
+            state.modeState = 'MORPHING';
+            state.lastTick = performance.now();
+            setActionButtonsEnabled(false, false, false);
+            updateHud();
+            requestAnimationFrame(morphLoop);
+        }
+
+        function morphLoop(now) {
+            if (state.modeState !== 'MORPHING') return;
+            const morphSec = state.cassette?.game_parameters?.morph_duration_sec || 15;
+            const dt = (now - state.lastTick) / 1000;
+            state.lastTick = now;
+
+            state.morphElapsed = Math.min(morphSec, state.morphElapsed + dt);
+            state.morphProgress = Math.min(1, state.morphElapsed / morphSec);
+            drawScene();
+            updateHud();
+
+            if (state.morphProgress >= 1) {
+                state.modeState = 'THINKING';
+                setActionButtonsEnabled(true, false, true);
+                updateHud();
+                return;
+            }
+            requestAnimationFrame(morphLoop);
+        }
+
+        function setActionButtonsEnabled(repeatEn, judgeEn, giveupEn) {
+            document.getElementById('btn-repeat').disabled = !repeatEn;
+            document.getElementById('btn-judge').disabled = !judgeEn;
+            document.getElementById('btn-giveup').disabled = !giveupEn;
+        }
+
+        function updateHud() {
+            const stage = state.deck[state.currentDeckIdx];
+            const totalDiffs = stage?.differences?.length || 5;
+            const foundCnt = stage?.foundIndices?.size || 0;
+            const morphSec = state.cassette?.game_parameters?.morph_duration_sec || 15;
+            const remainSec = Math.max(0, morphSec - state.morphElapsed);
+            const pct = Math.round(Math.max(0, Math.min(1, state.morphProgress)) * 100);
+
+            document.getElementById('hud-stage').textContent = `STAGE ${state.currentDeckIdx + 1}/${state.deck.length}`;
+            document.getElementById('hud-phase').textContent = `PHASE ${state.phase}`;
+            document.getElementById('hud-diff').textContent = state.cassette?.game_parameters?.difficulty || 'NORMAL';
+            document.getElementById('hud-found').textContent = `発見: ${foundCnt} / ${totalDiffs}`;
+
+            const barEl = document.getElementById('time-progress-bar');
+            const badgeEl = document.getElementById('time-bar-state-badge');
+            const dotEl = document.getElementById('time-bar-dot');
+            const labelEl = document.getElementById('time-bar-label');
+            const subEl = document.getElementById('time-bar-sub');
+
+            if (state.modeState === 'MORPHING') {
+                document.getElementById('hud-timer').textContent = `${remainSec.toFixed(1)}s`;
+                barEl.style.width = `${pct}%`;
+                barEl.style.background = 'linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #10b981 100%)';
+                badgeEl.className = 'inline-flex items-center gap-1.5 text-amber-300';
+                dotEl.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                labelEl.textContent = `変化中... (${pct}%)`;
+                subEl.textContent = `残り ${remainSec.toFixed(1)}s`;
+            } else if (state.modeState === 'THINKING' || state.modeState === 'JUDGING') {
+                document.getElementById('hud-timer').textContent = '選択中';
+                barEl.style.width = '100%';
+                barEl.style.background = 'linear-gradient(90deg, #06b6d4 0%, #3b82f6 100%)';
+                badgeEl.className = 'inline-flex items-center gap-1.5 text-sky-300';
+                dotEl.className = 'w-2 h-2 rounded-full bg-sky-400';
+                labelEl.textContent = '選択中（赤丸を配置して判定）';
+                subEl.textContent = `${morphSec}s 完了`;
+            } else {
+                document.getElementById('hud-timer').textContent = '待機中';
+                barEl.style.width = '0%';
+                barEl.style.background = 'linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #10b981 100%)';
+                badgeEl.className = 'inline-flex items-center gap-1.5 text-slate-400';
+                dotEl.className = 'w-2 h-2 rounded-full bg-slate-500';
+                labelEl.textContent = '待機中';
+                subEl.textContent = '0%';
+            }
+        }
+
+        // 暗転フェード遷移（「パカパカ法」による変化後→変化前瞬間切替の防止）
+        async function runBlackoutFadeTransition(onMidBlackout) {
+            if (state.modeState === 'TRANSITIONING') return;
+            state.modeState = 'TRANSITIONING';
+            setActionButtonsEnabled(false, false, false);
+
+            const blackout = document.getElementById('blackout-overlay');
+            blackout.style.opacity = '1';
+            await sleep(450);
+
+            if (typeof onMidBlackout === 'function') {
+                onMidBlackout();
+            }
+            state.morphProgress = 0;
+            state.morphElapsed = 0;
+            state.redMarker = null;
+            drawScene();
+
+            await sleep(250);
+            blackout.style.opacity = '0';
+            await sleep(450);
+
+            beginMorphingPhase();
+        }
+
+        function onRepeatClicked() {
+            if (state.modeState !== 'THINKING') return;
+            const zoomStart = state.cassette?.game_parameters?.rescue_zoom_start_phase || 4;
+            const coverage = state.cassette?.game_parameters?.rescue_zoom_target_coverage || 0.40;
+
+            runBlackoutFadeTransition(() => {
+                state.phase++;
+                if (state.phase >= zoomStart) {
+                    const stage = state.deck[state.currentDeckIdx];
+                    const unfound = stage.differences
+                        .map((d, idx) => ({ d, idx }))
+                        .filter(item => !stage.foundIndices.has(item.idx))
+                        .sort((a, b) => (a.d.rank || 3) - (b.d.rank || 3));
+
+                    if (unfound.length > 0) {
+                        const target = unfound[0].d;
+                        const targetSize = Math.max(0.06, target.size || 0.12);
+                        const zoomScale = Math.min(2.6, Math.max(1.35, Math.sqrt(coverage) / targetSize));
+                        state.zoomView = {
+                            scale: zoomScale,
+                            cx: Math.max(0.2, Math.min(0.8, target.x)),
+                            cy: Math.max(0.2, Math.min(0.8, target.y))
+                        };
+                    }
+                } else {
+                    state.zoomView = { scale: 1, cx: 0.5, cy: 0.5 };
+                }
+            });
+        }
+
+        // 赤丸操作（タップ配置 / ドラッグ移動 / ダブルタップ消去）
+        const playCanvas = document.getElementById('play-canvas');
+        function getNormalizedPos(clientX, clientY) {
+            const rect = playCanvas.getBoundingClientRect();
+            const sx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            const sy = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+            // ズーム適用時の元画像正規化座標へ逆変換
+            const { scale, cx, cy } = state.zoomView;
+            const viewW = 1 / scale;
+            const nx = (cx - viewW / 2) + sx * viewW;
+            const ny = (cy - viewW / 2) + sy * viewW;
+            return {
+                x: Math.max(0, Math.min(1, nx)),
+                y: Math.max(0, Math.min(1, ny))
+            };
+        }
+
+        playCanvas.addEventListener('pointerdown', (e) => {
+            if (state.modeState !== 'THINKING') return;
+            const pos = getNormalizedPos(e.clientX, e.clientY);
+            const markerRadius = 0.065;
+
+            if (state.redMarker) {
+                const dist = Math.hypot(pos.x - state.redMarker.x, pos.y - state.redMarker.y);
+                if (dist <= markerRadius * 1.2) {
+                    state.isDraggingMarker = true;
+                    return;
+                }
+            }
+
+            state.redMarker = { x: pos.x, y: pos.y, size: markerRadius * 2 };
+            state.isDraggingMarker = true;
+            document.getElementById('btn-judge').disabled = false;
+            playTone(660, 0.07, 'sine');
+            drawScene();
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!state.isDraggingMarker || state.modeState !== 'THINKING' || !state.redMarker) return;
+            const pos = getNormalizedPos(e.clientX, e.clientY);
+            state.redMarker.x = pos.x;
+            state.redMarker.y = pos.y;
+            drawScene();
+        });
+
+        window.addEventListener('pointerup', () => {
+            state.isDraggingMarker = false;
+        });
+
+        playCanvas.addEventListener('dblclick', (e) => {
+            if (state.modeState !== 'THINKING' || !state.redMarker) return;
+            const pos = getNormalizedPos(e.clientX, e.clientY);
+            const dist = Math.hypot(pos.x - state.redMarker.x, pos.y - state.redMarker.y);
+            if (dist <= 0.12) {
+                state.redMarker = null;
+                document.getElementById('btn-judge').disabled = true;
+                drawScene();
+            }
+        });
+
+        function onJudgeClicked() {
+            if (state.modeState !== 'THINKING' || !state.redMarker) return;
+            state.modeState = 'JUDGING';
+            setActionButtonsEnabled(false, false, false);
+
+            const stage = state.deck[state.currentDeckIdx];
+            const tolerance = state.cassette?.game_parameters?.judgment_tolerance || 0.35;
+            const redR = state.redMarker.size / 2;
+
+            let matchedIdx = -1;
+            stage.differences.forEach((d, idx) => {
+                if (stage.foundIndices.has(idx)) return;
+                const ansR = Math.max(0.03, (d.size || 0.12) / 2);
+                const dist = Math.hypot(state.redMarker.x - d.x, state.redMarker.y - d.y);
+                const overlap = Math.max(0, Math.min(redR, ansR) - Math.max(0, dist - Math.abs(redR - ansR)));
+                const ratio = overlap / Math.min(redR, ansR);
+                if (ratio >= tolerance || dist <= ansR * 0.85) {
+                    matchedIdx = idx;
+                }
+            });
+
+            const overlay = document.getElementById('judge-overlay');
+            const mark = document.getElementById('judge-mark');
+            const title = document.getElementById('judge-title');
+            const comm = document.getElementById('judge-commentary');
+
+            if (matchedIdx !== -1) {
+                stage.foundIndices.add(matchedIdx);
+                const item = stage.differences[matchedIdx];
+                playTone(880, 0.15, 'triangle');
+                setTimeout(() => playTone(1174.66, 0.22, 'triangle'), 110);
+                mark.textContent = '◯';
+                mark.className = 'text-7xl font-black mb-2 text-emerald-400';
+                title.textContent = `発見！ ${item.label || ''}`;
+                comm.textContent = item.commentary || `${item.label || '変化箇所'}を見つけました！`;
+            } else {
+                playTone(190, 0.2, 'sawtooth');
+                mark.textContent = '✕';
+                mark.className = 'text-7xl font-black mb-2 text-rose-400';
+                title.textContent = 'そこではないようです…';
+                comm.textContent = 'もう一度モーフィングを見直して、赤丸を動かしてみましょう。';
+            }
+
+            state.redMarker = null;
+            updateHud();
+            drawScene();
+            overlay.classList.remove('hidden');
+        }
+
+        function dismissJudgeOverlay() {
+            document.getElementById('judge-overlay').classList.add('hidden');
+            const stage = state.deck[state.currentDeckIdx];
+            if (stage.foundIndices.size >= stage.differences.length) {
+                finishStage(true);
+                return;
+            }
+            state.modeState = 'THINKING';
+            setActionButtonsEnabled(true, false, true);
+        }
+
+        function onGiveUpClicked() {
+            if (state.modeState !== 'THINKING') return;
+            finishStage(false);
+        }
+
+        function finishStage(isClear) {
+            state.modeState = 'IDLE';
+            const stage = state.deck[state.currentDeckIdx];
+            if (isClear) state.completedCount++;
+
+            switchScreen('screen-result');
+            const clearMsg = state.cassette?.game_parameters?.clear_message || '全5箇所発見！素晴らしい観察眼です！';
+            document.getElementById('result-badge').textContent = isClear ? 'STAGE CLEAR' : 'GIVE UP / RESULT';
+            document.getElementById('result-title').textContent = isClear ? 'ステージクリア！' : '正解＆解説一覧';
+            document.getElementById('result-message').textContent = isClear ? clearMsg : 'すべての変化箇所と解説を確認できます。';
+            document.getElementById('res-phases').textContent = `PHASE ${state.phase}`;
+            document.getElementById('res-found').textContent = `${stage.foundIndices.size} / ${stage.differences.length} 箇所`;
+
+            const expBox = document.getElementById('res-explanations');
+            expBox.innerHTML = stage.differences.map((d, idx) => {
+                const hit = stage.foundIndices.has(idx);
+                return `<div class="p-2 rounded bg-slate-900 border border-slate-800">
+                    <span class="font-bold ${hit ? 'text-emerald-400' : 'text-amber-300'}">${hit ? '✔' : '★'} #${idx + 1} ${escapeHtml(d.label || '')}</span>
+                    <p class="text-slate-400 mt-0.5">${escapeHtml(d.commentary || '解説未登録')}</p>
+                </div>`;
+            }).join('');
+
+            const hasNext = state.currentDeckIdx + 1 < state.deck.length;
+            const allDone = state.currentDeckIdx + 1 >= state.deck.length;
+            document.getElementById('btn-next-stage').classList.toggle('hidden', !hasNext);
+            document.getElementById('btn-reshuffle-all').classList.toggle('hidden', !allDone);
+        }
+
+        async function goNextStage() {
+            switchScreen('screen-play');
+            await startStageWithCountdown(state.currentDeckIdx + 1, true);
+        }
+
+        async function retryCurrentStage() {
+            switchScreen('screen-play');
+            await runBlackoutFadeTransition(() => {
+                const stage = state.deck[state.currentDeckIdx];
+                stage.foundIndices.clear();
+                state.phase = 1;
+                state.zoomView = { scale: 1, cx: 0.5, cy: 0.5 };
+                updateHud();
+            });
+        }
+
+        async function reshuffleDeck() {
+            state.deck = shuffleArray(state.deck);
+            switchScreen('screen-play');
+            await startStageWithCountdown(0, true);
+        }
+
+        // キャンバス描画（変化前→変化後モーフィング ＋ ズーム ＋ 白丸・赤丸）
+        function drawScene() {
+            const ctx = playCanvas.getContext('2d');
+            const w = playCanvas.width;
+            const h = playCanvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const stage = state.deck[state.currentDeckIdx];
+            if (!state.baseImg || !stage) return;
+
+            const { scale, cx, cy } = state.zoomView;
+            const sw = state.baseImg.width / scale;
+            const sh = state.baseImg.height / scale;
+            const sx = Math.max(0, Math.min(state.baseImg.width - sw, cx * state.baseImg.width - sw / 2));
+            const sy = Math.max(0, Math.min(state.baseImg.height - sh, cy * state.baseImg.height - sh / 2));
+
+            ctx.save();
+            ctx.globalAlpha = 1;
+            ctx.drawImage(state.baseImg, sx, sy, sw, sh, 0, 0, w, h);
+
+            ctx.globalAlpha = Math.max(0, Math.min(1, state.morphProgress));
+            ctx.drawImage(stage.variantImg, sx, sy, sw, sh, 0, 0, w, h);
+            ctx.restore();
+
+            const toCanvasCoords = (nx, ny) => {
+                const viewW = 1 / scale;
+                const vx = (nx - (cx - viewW / 2)) / viewW;
+                const vy = (ny - (cy - viewW / 2)) / viewW;
+                return { x: vx * w, y: vy * h };
+            };
+
+            // 発見済みエリア（白丸）
+            stage.foundIndices.forEach(idx => {
+                const d = stage.differences[idx];
+                if (!d) return;
+                const pt = toCanvasCoords(d.x, d.y);
+                const rad = Math.max(12, ((d.size || 0.12) * w * scale) / 2);
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#ffffff';
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // プレイヤー配置の赤丸
+            if (state.redMarker) {
+                const pt = toCanvasCoords(state.redMarker.x, state.redMarker.y);
+                const rad = (state.redMarker.size * w * scale) / 2;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+                ctx.lineWidth = 3.5;
+                ctx.strokeStyle = '#ef4444';
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+    </script>
+</body>
+</html>

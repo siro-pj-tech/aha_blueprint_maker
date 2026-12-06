@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>アハ体験！青写真メーカー V4.0（編集）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .checker-bg {
+            background-image:
+                linear-gradient(45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1e293b 75%),
+                linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- 共通ナビゲーションヘッダー（3アプリ分割連携） -->
+    <header class="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-pink-500 flex items-center justify-center shadow-lg shadow-amber-500/30 font-extrabold text-white text-lg">
+                    🛠️
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
+                        アハ体験！青写真メーカー
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">V4.0</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">画像の1:1圧縮と正解座標・解説文を編集し、配布用カセットJSONを作成します。</p>
+                </div>
+            </div>
+
+            <!-- 共通タブナビゲーション（試作 / 編集 / 体験） -->
+            <nav aria-label="アプリモード切替" class="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800 text-xs font-bold">
+                <a href="index.html" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition flex items-center gap-1.5">
+                    <span>🧪 試作</span>
+                </a>
+                <a href="editor.html" aria-current="page" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white shadow-sm flex items-center gap-1.5">
+                    <span>🛠️ 編集</span>
+                </a>
+                <a href="play.html" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition flex items-center gap-1.5">
+                    <span>🎮 体験</span>
+                </a>
+            </nav>
+
+            <!-- 保存・読込アクション -->
+            <div class="flex items-center gap-2">
+                <input type="file" id="dev-json-input" accept=".json" class="hidden" onchange="handleDevJSONImport(this)">
+                <button type="button" onclick="document.getElementById('dev-json-input').click()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                    📂 座標/開発JSON読込
+                </button>
+                <button type="button" onclick="exportDevJSON()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+                    💾 開発用JSON保存
+                </button>
+                <button type="button" onclick="exportDistributionCassetteJSON()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/25 transition">
+                    📦 配布用カセット保存
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 左カラム：素材加工（元画像1:1圧縮＆変化後画像読込）（4カラム） -->
+        <div class="lg:col-span-4 flex flex-col gap-5">
+
+            <!-- 1. 元画像（変化前）1:1トリミング＆圧縮 -->
+            <section class="glass-card rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">1. 元画像（1:1トリミング＆圧縮）</span>
+                    <span id="base-size-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">未読込</span>
+                </div>
+
+                <label class="block cursor-pointer">
+                    <span class="sr-only">元画像を選択</span>
+                    <input type="file" id="base-image-file" accept="image/*" onchange="handleBaseImageUpload(this)" class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-cyan-600 file:text-white hover:file:bg-cyan-500">
+                </label>
+
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <div>
+                        <label for="crop-scale" class="text-slate-400 block mb-1">拡大率: <span id="crop-scale-val" class="text-white font-bold">1.00</span>x</label>
+                        <input type="range" id="crop-scale" min="1" max="2.5" step="0.05" value="1" oninput="updateCropPreview()" class="w-full accent-cyan-500">
+                    </div>
+                    <div>
+                        <label for="compress-quality" class="text-slate-400 block mb-1">圧縮品質: <span id="compress-quality-val" class="text-white font-bold">0.78</span></label>
+                        <input type="range" id="compress-quality" min="0.5" max="0.95" step="0.02" value="0.78" oninput="updateCropPreview()" onchange="recompressAllVariantsToTargetSpec()" class="w-full accent-cyan-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <div>
+                        <label for="compress-size" class="text-slate-400 block mb-1">出力解像度</label>
+                        <select id="compress-size" onchange="updateCropPreview(); recompressAllVariantsToTargetSpec()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white">
+                            <option value="768" selected>768×768 px（スマホ推奨）</option>
+                            <option value="640">640×640 px（軽量最小）</option>
+                            <option value="1024">1024×1024 px（高精細）</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="compress-mime" class="text-slate-400 block mb-1">画像形式</label>
+                        <select id="compress-mime" onchange="updateCropPreview(); recompressAllVariantsToTargetSpec()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white">
+                            <option value="image/webp" selected>WebP（推奨）</option>
+                            <option value="image/jpeg">JPEG</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="relative w-full aspect-square rounded-xl overflow-hidden border border-slate-700 checker-bg flex items-center justify-center">
+                    <canvas id="base-crop-canvas" width="512" height="512" class="w-full h-full object-contain cursor-grab active:cursor-grabbing"></canvas>
+                    <div id="base-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 text-xs pointer-events-none p-4 text-center">
+                        <span>🖼️ 元画像を選択すると1:1中央クロップ表示</span>
+                        <span class="text-[10px] text-slate-500 mt-1">ドラッグでクロップ位置を調整可能</span>
+                    </div>
+                </div>
+
+                <button type="button" onclick="downloadCompressedBaseImage()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold border border-cyan-500/30 transition">
+                    ⬇️ 圧縮した元画像を単体保存
+                </button>
+            </section>
+
+            <!-- 2. 変化後画像（1〜3枚）読込＆pattern_1〜3スロット管理 -->
+            <section class="glass-card rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-purple-400">2. 変化後画像（pattern_1〜3 / 最大3枚）</span>
+                    <span id="variant-count-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-purple-300 border border-purple-500/30 font-bold">0 / 3 枚</span>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">
+                    ファイル選択ダイアログで <strong class="text-slate-200">Ctrl/Cmdキーやドラッグで最大3枚を同時選択</strong> して読み込めます（または下の各スロットから個別に選択可能）。ネタバレ防止のためサムネイルは非表示です。
+                </p>
+
+                <label class="block cursor-pointer">
+                    <span class="sr-only">変化後画像を一括選択（最大3枚）</span>
+                    <input type="file" id="variant-images-file" accept="image/*" multiple onchange="handleVariantImagesUpload(this)" class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-purple-600 file:text-white hover:file:bg-purple-500">
+                </label>
+
+                <!-- pattern_1〜3 個別選択・ファイル名表示・順番入れ替え -->
+                <div id="variant-slot-list" class="space-y-2 text-[11px]"></div>
+            </section>
+        </div>
+
+        <!-- 中央＆右カラム：正解座標クリック配置・微調整＆解説文登録（8カラム） -->
+        <div class="lg:col-span-8 flex flex-col gap-5">
+
+            <!-- パターンタブ＆表示モード切替 -->
+            <section class="glass-card rounded-2xl p-4 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="selectPattern(0)" id="pat-tab-0" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow">pattern_1</button>
+                        <button type="button" onclick="selectPattern(1)" id="pat-tab-1" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 hover:text-white">pattern_2</button>
+                        <button type="button" onclick="selectPattern(2)" id="pat-tab-2" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 hover:text-white">pattern_3</button>
+                    </div>
+
+                    <div class="flex items-center gap-3 text-xs">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300">
+                            <input type="radio" name="canvas-img-mode" value="variant" checked onchange="renderCoordCanvas()" class="accent-indigo-500">
+                            <span>変化後画像を表示</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300">
+                            <input type="radio" name="canvas-img-mode" value="base" onchange="renderCoordCanvas()" class="accent-indigo-500">
+                            <span>元画像を表示</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                    <!-- 座標キャンバス（7カラム） -->
+                    <div class="md:col-span-7 flex flex-col gap-2">
+                        <div class="relative w-full aspect-square rounded-xl overflow-hidden border-2 border-slate-700 checker-bg">
+                            <canvas id="coord-canvas" width="600" height="600" onclick="handleCoordCanvasClick(event)" class="w-full h-full object-contain cursor-crosshair"></canvas>
+                        </div>
+                        <p class="text-[11px] text-slate-400">💡 キャンバス上をクリックすると、選択中の変化箇所（<span id="active-slot-label" class="text-amber-300 font-bold">#1</span>）の座標（x, y）を直接更新できます。</p>
+                    </div>
+
+                    <!-- 5箇所リスト＆詳細編集フォーム（5カラム） -->
+                    <div class="md:col-span-5 flex flex-col gap-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-amber-400">正解座標＆解説文（5箇所）</span>
+                            <button type="button" onclick="addDifferenceSlot()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-amber-300 border border-amber-500/30">
+                                ＋ 箇所追加
+                            </button>
+                        </div>
+
+                        <div id="diff-list" class="space-y-1.5 max-h-44 overflow-y-auto pr-1"></div>
+
+                        <!-- 選択中ポイントの詳細フォーム -->
+                        <div id="diff-detail-form" class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-2.5 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span id="detail-heading" class="font-bold text-white">ポイント #1 の編集</span>
+                                <button type="button" onclick="removeSelectedDifference()" class="text-[11px] text-rose-400 hover:text-rose-300 font-bold">削除</button>
+                            </div>
+
+                            <div>
+                                <label for="diff-label" class="text-[11px] text-slate-400 block mb-0.5">ラベル（変化内容の名称）</label>
+                                <input type="text" id="diff-label" oninput="updateSelectedDiffField('label', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label for="diff-x" class="text-[11px] text-slate-400 block mb-0.5">X (0.0〜1.0)</label>
+                                    <input type="number" step="0.01" min="0" max="1" id="diff-x" oninput="updateSelectedDiffField('x', parseFloat(this.value))" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-white">
+                                </div>
+                                <div>
+                                    <label for="diff-y" class="text-[11px] text-slate-400 block mb-0.5">Y (0.0〜1.0)</label>
+                                    <input type="number" step="0.01" min="0" max="1" id="diff-y" oninput="updateSelectedDiffField('y', parseFloat(this.value))" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-white">
+                                </div>
+                                <div>
+                                    <label for="diff-size" class="text-[11px] text-slate-400 block mb-0.5">Size (直径比)</label>
+                                    <input type="number" step="0.01" min="0.03" max="0.5" id="diff-size" oninput="updateSelectedDiffField('size', parseFloat(this.value))" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-white">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="diff-rank" class="text-[11px] text-slate-400 block mb-0.5">難易度ランク（1:易 〜 5:超高難度）</label>
+                                <select id="diff-rank" onchange="updateSelectedDiffField('rank', parseInt(this.value, 10))" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                                    <option value="1">Rank 1（アンカー・わかりやすい）</option>
+                                    <option value="2">Rank 2（やや易しめ）</option>
+                                    <option value="3">Rank 3（標準）</option>
+                                    <option value="4">Rank 4（難しめ）</option>
+                                    <option value="5">Rank 5（超高難易度）</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label for="diff-commentary" class="text-[11px] text-slate-400 block mb-0.5">テキスト解説文（正解時・ギブアップ時表示）</label>
+                                <textarea id="diff-commentary" rows="2" placeholder="例：カップの取っ手の色が青から赤に変化しています。" oninput="updateSelectedDiffField('commentary', this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 border border-emerald-500/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="toast-message">完了しました</span>
+        </div>
+    </div>
+
+    <script>
+        const editorState = {
+            gameParameters: {
+                difficulty: "NORMAL",
+                morph_duration_sec: 15,
+                judgment_tolerance: 0.35,
+                rescue_zoom_start_phase: 4,
+                rescue_zoom_target_coverage: 0.40,
+                clear_message: "全5箇所発見！素晴らしい観察眼です！"
+            },
+            baseSourceImg: null,
+            cropOffsetX: 0,
+            cropOffsetY: 0,
+            isDraggingCrop: false,
+            dragStartX: 0,
+            dragStartY: 0,
+            compressedBaseDataUrl: "",
+            variantDataUrls: [null, null, null],
+            variantFileNames: ["", "", ""],
+            patterns: [
+                { pattern_id: "pattern_1", differences: createDefaultDiffs(1) },
+                { pattern_id: "pattern_2", differences: createDefaultDiffs(2) },
+                { pattern_id: "pattern_3", differences: createDefaultDiffs(3) }
+            ],
+            activePatternIdx: 0,
+            activeDiffIdx: 0
+        };
+
+        function createDefaultDiffs(patNum) {
+            const presets = [
+                { x: 0.25, y: 0.25, size: 0.14, rank: 1 },
+                { x: 0.72, y: 0.28, size: 0.12, rank: 2 },
+                { x: 0.50, y: 0.52, size: 0.11, rank: 3 },
+                { x: 0.28, y: 0.76, size: 0.10, rank: 4 },
+                { x: 0.76, y: 0.75, size: 0.08, rank: 5 }
+            ];
+            return presets.map((p, idx) => ({
+                x: p.x,
+                y: p.y,
+                size: p.size,
+                label: `P${patNum}_変化${idx + 1}`,
+                rank: p.rank,
+                commentary: ""
+            }));
+        }
+
+        // 元画像読込
+        function handleBaseImageUpload(input) {
+            if (!input.files || !input.files[0]) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    editorState.baseSourceImg = img;
+                    editorState.cropOffsetX = 0;
+                    editorState.cropOffsetY = 0;
+                    document.getElementById('base-placeholder').style.display = 'none';
+                    updateCropPreview();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+
+        // 元画像クロップドラッグ
+        const baseCanvas = document.getElementById('base-crop-canvas');
+        baseCanvas.addEventListener('mousedown', (e) => {
+            if (!editorState.baseSourceImg) return;
+            editorState.isDraggingCrop = true;
+            editorState.dragStartX = e.clientX;
+            editorState.dragStartY = e.clientY;
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!editorState.isDraggingCrop) return;
+            const dx = -(e.clientX - editorState.dragStartX) / 300;
+            const dy = -(e.clientY - editorState.dragStartY) / 300;
+            editorState.cropOffsetX = Math.max(-0.5, Math.min(0.5, editorState.cropOffsetX + dx));
+            editorState.cropOffsetY = Math.max(-0.5, Math.min(0.5, editorState.cropOffsetY + dy));
+            editorState.dragStartX = e.clientX;
+            editorState.dragStartY = e.clientY;
+            updateCropPreview();
+        });
+        window.addEventListener('mouseup', () => {
+            editorState.isDraggingCrop = false;
+        });
+
+        function updateCropPreview() {
+            const scale = parseFloat(document.getElementById('crop-scale').value);
+            const quality = parseFloat(document.getElementById('compress-quality').value);
+            const targetPx = parseInt(document.getElementById('compress-size').value, 10);
+            const mime = document.getElementById('compress-mime').value;
+
+            document.getElementById('crop-scale-val').innerText = scale.toFixed(2);
+            document.getElementById('compress-quality-val').innerText = quality.toFixed(2);
+
+            const ctx = baseCanvas.getContext('2d');
+            ctx.clearRect(0, 0, baseCanvas.width, baseCanvas.height);
+
+            if (!editorState.baseSourceImg) return;
+
+            const img = editorState.baseSourceImg;
+            const minSide = Math.min(img.width, img.height);
+            const cropSize = minSide / scale;
+            const centerX = img.width / 2 + editorState.cropOffsetX * img.width;
+            const centerY = img.height / 2 + editorState.cropOffsetY * img.height;
+            const sx = Math.max(0, Math.min(img.width - cropSize, centerX - cropSize / 2));
+            const sy = Math.max(0, Math.min(img.height - cropSize, centerY - cropSize / 2));
+
+            ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, baseCanvas.width, baseCanvas.height);
+
+            // 出力用オフスクリーンキャンバス
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = targetPx;
+            outCanvas.height = targetPx;
+            const outCtx = outCanvas.getContext('2d');
+            outCtx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, targetPx, targetPx);
+
+            const dataUrl = outCanvas.toDataURL(mime, quality);
+            editorState.compressedBaseDataUrl = dataUrl;
+
+            const approxBytes = Math.round((dataUrl.length * 3) / 4);
+            const kb = (approxBytes / 1024).toFixed(1);
+            document.getElementById('base-size-badge').innerText = `${targetPx}px / 約${kb}KB`;
+
+            renderCoordCanvas();
+        }
+
+        // 現在の出力解像度・画質設定に合わせて、読込済みの変化後画像群を一括再圧縮
+        function recompressAllVariantsToTargetSpec() {
+            const targetPx = parseInt(document.getElementById('compress-size').value, 10) || 768;
+            const mime = document.getElementById('compress-mime').value || 'image/webp';
+            const quality = parseFloat(document.getElementById('compress-quality').value) || 0.78;
+            let anyUpdated = false;
+
+            editorState.variantDataUrls.forEach((url, idx) => {
+                if (!url) return;
+                anyUpdated = true;
+                const img = new Image();
+                img.onload = () => {
+                    const outCanvas = document.createElement('canvas');
+                    outCanvas.width = targetPx;
+                    outCanvas.height = targetPx;
+                    const outCtx = outCanvas.getContext('2d');
+                    const minSide = Math.min(img.width, img.height);
+                    const sx = (img.width - minSide) / 2;
+                    const sy = (img.height - minSide) / 2;
+                    outCtx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetPx, targetPx);
+                    editorState.variantDataUrls[idx] = outCanvas.toDataURL(mime, quality);
+                    if (idx === editorState.activePatternIdx) {
+                        renderCoordCanvas();
+                    }
+                };
+                img.src = url;
+            });
+
+            if (anyUpdated) {
+                showToast(`変化後画像も ${targetPx}×${targetPx}px に再圧縮しました`);
+            }
+        }
+
+        function downloadCompressedBaseImage() {
+            if (!editorState.compressedBaseDataUrl) {
+                showToast("先に元画像を読み込んでください");
+                return;
+            }
+            const mime = document.getElementById('compress-mime').value;
+            const ext = mime === 'image/webp' ? 'webp' : 'jpg';
+            const a = document.createElement('a');
+            a.href = editorState.compressedBaseDataUrl;
+            a.download = `aha_base_compressed.${ext}`;
+            a.click();
+            showToast("圧縮した元画像を保存しました");
+        }
+
+        // 元画像の出力設定（解像度・形式・品質）に合わせて画像を正規化・圧縮するヘルパー
+        function compressDataUrlToTargetSpec(dataUrl, callback) {
+            const targetPx = parseInt(document.getElementById('compress-size').value, 10) || 768;
+            const mime = document.getElementById('compress-mime').value || 'image/webp';
+            const quality = parseFloat(document.getElementById('compress-quality').value) || 0.78;
+
+            const img = new Image();
+            img.onload = () => {
+                const outCanvas = document.createElement('canvas');
+                outCanvas.width = targetPx;
+                outCanvas.height = targetPx;
+                const outCtx = outCanvas.getContext('2d');
+
+                // 1024x1024 や長方形画像も中央1:1で切り出し、元画像と同じ出力解像度へリサイズ・圧縮
+                const minSide = Math.min(img.width, img.height);
+                const sx = (img.width - minSide) / 2;
+                const sy = (img.height - minSide) / 2;
+                outCtx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetPx, targetPx);
+
+                const compressedUrl = outCanvas.toDataURL(mime, quality);
+                callback(compressedUrl);
+            };
+            img.src = dataUrl;
+        }
+
+        // 変化後画像（1〜3枚一括）読込：元画像出力解像度・圧縮設定に合わせてリサイズ＆圧縮
+        function handleVariantImagesUpload(input) {
+            if (!input.files || input.files.length === 0) return;
+            const files = Array.from(input.files).slice(0, 3);
+            let loadedCount = 0;
+
+            files.forEach((file, idx) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    compressDataUrlToTargetSpec(e.target.result, (compressedUrl) => {
+                        editorState.variantDataUrls[idx] = compressedUrl;
+                        editorState.variantFileNames[idx] = file.name;
+                        loadedCount++;
+                        updateVariantBadges();
+                        if (loadedCount === files.length) {
+                            renderCoordCanvas();
+                            const targetPx = document.getElementById('compress-size').value;
+                            showToast(`変化後画像 ${files.length} 枚を ${targetPx}×${targetPx}px に圧縮読込しました`);
+                        }
+                    });
+                };
+                reader.readAsDataURL(file);
+            });
+            input.value = "";
+        }
+
+        // 特定スロット（pattern_1〜3）へ個別に画像を読み込み、出力解像度に合わせて圧縮
+        function handleSingleVariantUpload(slotIdx, input) {
+            if (!input.files || !input.files[0]) return;
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                compressDataUrlToTargetSpec(e.target.result, (compressedUrl) => {
+                    editorState.variantDataUrls[slotIdx] = compressedUrl;
+                    editorState.variantFileNames[slotIdx] = file.name;
+                    updateVariantBadges();
+                    if (editorState.activePatternIdx === slotIdx) {
+                        renderCoordCanvas();
+                    }
+                    const targetPx = document.getElementById('compress-size').value;
+                    showToast(`pattern_${slotIdx + 1} に「${file.name}」（${targetPx}×${targetPx}px圧縮）を設定しました`);
+                });
+            };
+            reader.readAsDataURL(file);
+            input.value = "";
+        }
+
+        // 変化後画像スロットの順番を入れ替え（↑ / ↓）
+        function swapVariantSlots(idxA, idxB) {
+            if (idxB < 0 || idxB > 2) return;
+            const tmpUrl = editorState.variantDataUrls[idxA];
+            const tmpName = editorState.variantFileNames[idxA];
+            editorState.variantDataUrls[idxA] = editorState.variantDataUrls[idxB];
+            editorState.variantFileNames[idxA] = editorState.variantFileNames[idxB];
+            editorState.variantDataUrls[idxB] = tmpUrl;
+            editorState.variantFileNames[idxB] = tmpName;
+
+            updateVariantBadges();
+            renderCoordCanvas();
+            showToast(`pattern_${idxA + 1} と pattern_${idxB + 1} の画像を入れ替えました`);
+        }
+
+        // 特定スロットの画像をクリア
+        function clearVariantSlot(slotIdx) {
+            editorState.variantDataUrls[slotIdx] = null;
+            editorState.variantFileNames[slotIdx] = "";
+            updateVariantBadges();
+            if (editorState.activePatternIdx === slotIdx) {
+                renderCoordCanvas();
+            }
+            showToast(`pattern_${slotIdx + 1} の画像をクリアしました`);
+        }
+
+        function updateVariantBadges() {
+            const count = editorState.variantDataUrls.filter(Boolean).length;
+            document.getElementById('variant-count-badge').innerText = `${count} / 3 枚`;
+            const listEl = document.getElementById('variant-slot-list');
+            if (!listEl) return;
+            listEl.innerHTML = "";
+
+            for (let i = 0; i < 3; i++) {
+                const hasImg = Boolean(editorState.variantDataUrls[i]);
+                const fname = editorState.variantFileNames[i] || (hasImg ? `読込済画像_${i + 1}` : "未読込");
+                const isSelectedPat = editorState.activePatternIdx === i;
+
+                const row = document.createElement('div');
+                row.className = isSelectedPat
+                    ? "p-2.5 rounded-xl bg-purple-950/50 border border-purple-400/70 flex items-center justify-between gap-2"
+                    : "p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2";
+
+                row.innerHTML = `
+                    <button type="button" onclick="selectPattern(${i})" class="text-left flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-extrabold ${hasImg ? 'text-purple-300' : 'text-slate-400'}">pattern_${i + 1}</span>
+                            ${isSelectedPat ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-indigo-600 text-white">編集中</span>' : ''}
+                        </div>
+                        <div class="text-[10px] truncate ${hasImg ? 'text-slate-200' : 'text-slate-500'}" title="${escapeHtml(fname)}">${escapeHtml(fname)}</div>
+                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <label class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-purple-200 border border-slate-700 cursor-pointer font-bold" title="pattern_${i + 1} に個別選択">
+                            選択
+                            <input type="file" accept="image/*" class="hidden" onchange="handleSingleVariantUpload(${i}, this)">
+                        </label>
+                        <button type="button" onclick="swapVariantSlots(${i}, ${i - 1})" ${i === 0 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 font-bold" title="上と入替">↑</button>
+                        <button type="button" onclick="swapVariantSlots(${i}, ${i + 1})" ${i === 2 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 font-bold" title="下と入替">↓</button>
+                        ${hasImg ? `<button type="button" onclick="clearVariantSlot(${i})" class="px-1.5 py-1 rounded bg-slate-800 hover:bg-rose-900/60 text-rose-300 font-bold" title="クリア">✕</button>` : ''}
+                    </div>
+                `;
+                listEl.appendChild(row);
+            }
+        }
+
+        // パターン選択
+        function selectPattern(idx) {
+            editorState.activePatternIdx = idx;
+            editorState.activeDiffIdx = 0;
+            for (let i = 0; i < 3; i++) {
+                const btn = document.getElementById(`pat-tab-${i}`);
+                btn.className = (i === idx)
+                    ? "px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow"
+                    : "px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 hover:text-white";
+            }
+            updateVariantBadges();
+            renderDiffList();
+            loadSelectedDiffToForm();
+            renderCoordCanvas();
+        }
+
+        function getCurrentPattern() {
+            return editorState.patterns[editorState.activePatternIdx];
+        }
+
+        function renderDiffList() {
+            const pat = getCurrentPattern();
+            const listEl = document.getElementById('diff-list');
+            listEl.innerHTML = "";
+
+            pat.differences.forEach((d, idx) => {
+                const active = idx === editorState.activeDiffIdx;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = active
+                    ? "w-full text-left px-3 py-2 rounded-lg bg-amber-500/20 border border-amber-400 text-white text-xs font-bold flex items-center justify-between"
+                    : "w-full text-left px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-300 hover:border-slate-600 text-xs flex items-center justify-between";
+                btn.innerHTML = `
+                    <span>#${idx + 1} ${escapeHtml(d.label)}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">R${d.rank}</span>
+                `;
+                btn.onclick = () => {
+                    editorState.activeDiffIdx = idx;
+                    renderDiffList();
+                    loadSelectedDiffToForm();
+                    renderCoordCanvas();
+                };
+                listEl.appendChild(btn);
+            });
+        }
+
+        function loadSelectedDiffToForm() {
+            const pat = getCurrentPattern();
+            const d = pat.differences[editorState.activeDiffIdx];
+            document.getElementById('active-slot-label').innerText = `#${editorState.activeDiffIdx + 1}`;
+            document.getElementById('detail-heading').innerText = `ポイント #${editorState.activeDiffIdx + 1} の編集`;
+
+            if (!d) return;
+            document.getElementById('diff-label').value = d.label || "";
+            document.getElementById('diff-x').value = d.x ?? 0.5;
+            document.getElementById('diff-y').value = d.y ?? 0.5;
+            document.getElementById('diff-size').value = d.size ?? 0.12;
+            document.getElementById('diff-rank').value = d.rank ?? 1;
+            document.getElementById('diff-commentary').value = d.commentary || "";
+        }
+
+        function updateSelectedDiffField(field, value) {
+            const pat = getCurrentPattern();
+            const d = pat.differences[editorState.activeDiffIdx];
+            if (!d) return;
+            d[field] = value;
+            if (field === 'label' || field === 'rank') {
+                renderDiffList();
+            }
+            renderCoordCanvas();
+        }
+
+        function addDifferenceSlot() {
+            const pat = getCurrentPattern();
+            const idx = pat.differences.length + 1;
+            pat.differences.push({
+                x: 0.5,
+                y: 0.5,
+                size: 0.12,
+                label: `変化箇所 ${idx}`,
+                rank: 3,
+                commentary: ""
+            });
+            editorState.activeDiffIdx = pat.differences.length - 1;
+            renderDiffList();
+            loadSelectedDiffToForm();
+            renderCoordCanvas();
+        }
+
+        function removeSelectedDifference() {
+            const pat = getCurrentPattern();
+            if (pat.differences.length <= 1) {
+                showToast("最低1箇所は残してください");
+                return;
+            }
+            pat.differences.splice(editorState.activeDiffIdx, 1);
+            editorState.activeDiffIdx = Math.max(0, editorState.activeDiffIdx - 1);
+            renderDiffList();
+            loadSelectedDiffToForm();
+            renderCoordCanvas();
+        }
+
+        // キャンバスクリックで座標直接指定
+        function handleCoordCanvasClick(event) {
+            const canvas = document.getElementById('coord-canvas');
+            const rect = canvas.getBoundingClientRect();
+            const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+
+            const pat = getCurrentPattern();
+            const d = pat.differences[editorState.activeDiffIdx];
+            if (!d) return;
+            d.x = Number(nx.toFixed(3));
+            d.y = Number(ny.toFixed(3));
+            loadSelectedDiffToForm();
+            renderCoordCanvas();
+        }
+
+        // 座標キャンバス描画
+        function renderCoordCanvas() {
+            const canvas = document.getElementById('coord-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const mode = document.querySelector('input[name="canvas-img-mode"]:checked')?.value || 'variant';
+            const srcUrl = mode === 'base'
+                ? editorState.compressedBaseDataUrl
+                : (editorState.variantDataUrls[editorState.activePatternIdx] || editorState.compressedBaseDataUrl);
+
+            const drawOverlays = () => {
+                const pat = getCurrentPattern();
+                pat.differences.forEach((d, idx) => {
+                    const cx = d.x * w;
+                    const cy = d.y * h;
+                    const radius = (d.size * w) / 2;
+                    const isSelected = idx === editorState.activeDiffIdx;
+
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, Math.max(8, radius), 0, Math.PI * 2);
+                    ctx.lineWidth = isSelected ? 3.5 : 2;
+                    ctx.strokeStyle = isSelected ? '#facc15' : '#f43f5e';
+                    ctx.fillStyle = isSelected ? 'rgba(250, 204, 21, 0.22)' : 'rgba(244, 63, 94, 0.14)';
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.font = 'bold 13px sans-serif';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+                    ctx.lineWidth = 3;
+                    const tag = `#${idx + 1} (R${d.rank})`;
+                    ctx.strokeText(tag, cx + 6, cy - 6);
+                    ctx.fillText(tag, cx + 6, cy - 6);
+                    ctx.restore();
+                });
+            };
+
+            if (srcUrl) {
+                const img = new Image();
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0, w, h);
+                    drawOverlays();
+                };
+                img.src = srcUrl;
+            } else {
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, w, h);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('画像読込後、クリックで正解座標（x, y）を設定できます', w / 2, h / 2 - 10);
+                ctx.textAlign = 'start';
+                drawOverlays();
+            }
+        }
+
+        // index.html（STEP 4）抽出JSON または 開発用JSON の読み込み
+        function handleDevJSONImport(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.game_parameters) {
+                        editorState.gameParameters = { ...editorState.gameParameters, ...parsed.game_parameters };
+                    }
+                    if (Array.isArray(parsed.patterns) && parsed.patterns.length > 0) {
+                        for (let i = 0; i < 3; i++) {
+                            const targetId = `pattern_${i + 1}`;
+                            const incoming = parsed.patterns.find(p => p && (p.pattern_id === targetId || p.id === targetId)) || parsed.patterns[i];
+                            if (incoming && Array.isArray(incoming.differences)) {
+                                editorState.patterns[i] = {
+                                    pattern_id: targetId,
+                                    differences: incoming.differences.map((d, dIdx) => ({
+                                        x: typeof d.x === 'number' ? d.x : 0.5,
+                                        y: typeof d.y === 'number' ? d.y : 0.5,
+                                        size: typeof d.size === 'number' ? d.size : 0.12,
+                                        label: d.label || `変化箇所 ${dIdx + 1}`,
+                                        rank: typeof d.rank === 'number' ? d.rank : (dIdx + 1),
+                                        commentary: d.commentary || ""
+                                    }))
+                                };
+                            }
+                        }
+                    }
+                    // 開発用JSONにBase64が含まれている場合は復元
+                    if (parsed.assets?.base_image?.data_url) {
+                        editorState.compressedBaseDataUrl = parsed.assets.base_image.data_url;
+                        document.getElementById('base-placeholder').style.display = 'none';
+                        const img = new Image();
+                        img.onload = () => {
+                            baseCanvas.getContext('2d').drawImage(img, 0, 0, baseCanvas.width, baseCanvas.height);
+                            renderCoordCanvas();
+                        };
+                        img.src = editorState.compressedBaseDataUrl;
+                    }
+                    if (Array.isArray(parsed.assets?.variants)) {
+                        for (let i = 0; i < 3; i++) {
+                            const targetId = `pattern_${i + 1}`;
+                            const v = parsed.assets.variants.find(item => item && (item.pattern_id === targetId || item.id === targetId)) || parsed.assets.variants[i];
+                            if (v) {
+                                if (v.data_url) editorState.variantDataUrls[i] = v.data_url;
+                                if (v.file_name) editorState.variantFileNames[i] = v.file_name;
+                            }
+                        }
+                        updateVariantBadges();
+                    }
+
+                    selectPattern(0);
+                    showToast("座標/開発JSONを読み込み反映しました！");
+                } catch (err) {
+                    showToast("JSONの読み込みに失敗しました");
+                }
+            };
+            reader.readAsText(file);
+            input.value = "";
+        }
+
+        // 開発用JSON保存（Base64なし・座標＆解説文保持）
+        function exportDevJSON() {
+            const payload = {
+                schema_version: "aha-coords-bridge-v1",
+                exported_from: "editor.html (dev)",
+                exported_at: new Date().toISOString(),
+                game_parameters: editorState.gameParameters,
+                patterns: editorState.patterns
+            };
+            downloadJSONFile(payload, `aha_dev_coords_${editorState.gameParameters.difficulty.toLowerCase()}.json`);
+            showToast("開発用JSON（座標・解説文）を保存しました！");
+        }
+
+        // 配布用カセットJSON保存（圧縮元画像＋変化後画像群のBase64同梱）
+        function exportDistributionCassetteJSON() {
+            if (!editorState.compressedBaseDataUrl) {
+                showToast("配布用カセットには元画像（1:1圧縮済）が必要です");
+                return;
+            }
+            const variantsPack = editorState.patterns.map((pat, idx) => ({
+                pattern_id: pat.pattern_id,
+                data_url: editorState.variantDataUrls[idx] || null,
+                differences: pat.differences
+            }));
+
+            const targetPx = parseInt(document.getElementById('compress-size').value, 10) || 768;
+            const mime = document.getElementById('compress-mime').value || 'image/webp';
+            const quality = parseFloat(document.getElementById('compress-quality').value) || 0.78;
+
+            const cassettePayload = {
+                schema_version: "aha-cassette-v4-packsplit",
+                exported_from: "editor.html",
+                exported_at: new Date().toISOString(),
+                image_spec: { width: targetPx, height: targetPx, mime_type: mime, quality: quality },
+                game_parameters: editorState.gameParameters,
+                assets: {
+                    base_image: {
+                        data_url: editorState.compressedBaseDataUrl
+                    },
+                    variants: variantsPack
+                }
+            };
+            downloadJSONFile(cassettePayload, `aha_cassette_${editorState.gameParameters.difficulty.toLowerCase()}.json`);
+            showToast("配布用カセットJSON（Base64同梱）を保存しました！");
+        }
+
+        function downloadJSONFile(obj, filename) {
+            const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 初期描画
+        updateVariantBadges();
+        renderDiffList();
+        loadSelectedDiffToForm();
+        renderCoordCanvas();
+    </script>
+</body>
+</html>

@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>アハ体験！青写真メーカー V4.0（試作）</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- 共通ナビゲーションヘッダー（3アプリ分割連携） -->
+    <header class="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 font-extrabold text-white text-lg">
+                    A!
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
+                        アハ体験！青写真メーカー
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">V4.0</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">AI画像生成＆座標設計用の軽量JSONを出力し、編集用データを抽出します。</p>
+                </div>
+            </div>
+
+            <!-- 共通タブナビゲーション（試作 / 編集 / 体験） -->
+            <nav aria-label="アプリモード切替" class="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800 text-xs font-bold">
+                <a href="index.html" aria-current="page" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white shadow-sm flex items-center gap-1.5">
+                    <span>🧪 試作</span>
+                </a>
+                <a href="editor.html" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition flex items-center gap-1.5">
+                    <span>🛠️ 編集</span>
+                </a>
+                <a href="play.html" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition flex items-center gap-1.5">
+                    <span>🎮 体験</span>
+                </a>
+            </nav>
+
+            <button type="button" onclick="toggleHelpModal(true)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition flex items-center gap-1.5">
+                <span>❓ 仕組み</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-5xl w-full mx-auto px-4 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 左カラム：難易度＆デフォルトゲーム設定（6カラム） -->
+        <div class="lg:col-span-6 flex flex-col gap-5">
+
+            <!-- STEP 1: 難易度モード選択 -->
+            <section class="glass-card rounded-2xl p-5 shadow-xl">
+                <div class="mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-pink-400">STEP 1. デフォルト難易度モード選択</span>
+                </div>
+
+                <!-- 難易度切り替えボタン -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="btn-diff-normal" onclick="setDifficulty('NORMAL')" class="p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-indigo-600/20 border-indigo-500 text-white shadow-lg shadow-indigo-500/10">
+                        <div class="flex items-center justify-between w-full mb-1">
+                            <span class="font-extrabold text-sm tracking-wide">NORMAL</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500 text-white font-bold">標準</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-snug">色変更×3 ＋ 追加×1 ＋ 消去×1<br><span class="text-indigo-300">（うち1箇所は超高難易度・計15箇所）</span></p>
+                    </button>
+
+                    <button type="button" id="btn-diff-hard" onclick="setDifficulty('HARD')" class="p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-slate-900/60 border-slate-700 text-slate-400 hover:border-slate-500">
+                        <div class="flex items-center justify-between w-full mb-1">
+                            <span class="font-extrabold text-sm tracking-wide">HARD</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-pink-600 text-white font-bold">上級</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-snug">色変更×3 ＋ 柄・模様変更×2<br><span class="text-pink-300">（増減なしの純粋アハ体験・計15箇所）</span></p>
+                    </button>
+                </div>
+            </section>
+
+            <!-- STEP 2: ゲームパラメーター設定 -->
+            <section class="glass-card rounded-2xl p-5 shadow-xl flex-1 flex flex-col justify-between">
+                <div>
+                    <div class="mb-4">
+                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">STEP 2. デフォルトパラメーター設定</span>
+                    </div>
+
+                    <div class="space-y-4 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="param-morph-sec" class="text-slate-300 font-medium">1フェーズ変化時間（秒）</label>
+                            <select id="param-morph-sec" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
+                                <option value="10">10秒（スピーディ）</option>
+                                <option value="15" selected>15秒（標準アハ体験）</option>
+                                <option value="20">20秒（じっくり観察）</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="param-tolerance" class="text-slate-300 font-medium">判定許容率（赤丸の重なり基準）</label>
+                            <select id="param-tolerance" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
+                                <option value="0.20">20%（甘め・初心者向け）</option>
+                                <option value="0.35" selected>35%（標準・NORMAL推奨）</option>
+                                <option value="0.50">50%（厳しめ・HARD推奨）</option>
+                                <option value="0.75">75%（ピンポイント）</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="param-zoom-phase" class="text-slate-300 font-medium">救済ズーム開始フェーズ</label>
+                            <select id="param-zoom-phase" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
+                                <option value="3">PHASE 3 から（早め救済）</option>
+                                <option value="4" selected>PHASE 4 から（標準・40%拡大）</option>
+                                <option value="5">PHASE 5 から（粘り強め）</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1.5 pt-1">
+                            <label for="param-clear-msg" class="text-slate-300 font-medium block">ステージクリア時メッセージ</label>
+                            <input type="text" id="param-clear-msg" value="全5箇所発見！素晴らしい観察眼です！" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500">
+                        </div>
+
+                        <!-- 演出仕様バッジ（確定標準搭載） -->
+                        <div class="pt-2 border-t border-slate-800/80 flex flex-wrap gap-2">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-900/90 border border-slate-700/80 text-[11px] text-cyan-300">
+                                ⏱️ 開幕 3→2→1→START! カウントダウン搭載
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-900/90 border border-slate-700/80 text-[11px] text-purple-300">
+                                🌑 フェーズ切替時の暗転フェード遷移搭載
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 右カラム：青写真JSON出力 ＆ 編集画面連携用・正解座標抽出（6カラム） -->
+        <div class="lg:col-span-6 flex flex-col gap-5">
+            <!-- STEP 3: 青写真JSON出力 -->
+            <section class="glass-card rounded-2xl p-5 shadow-xl flex flex-col gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">STEP 3. 試作用・超軽量青写真JSON出力</span>
+                    <p class="text-xs text-slate-400 mt-1">Base64を一切含まない軽量JSON（約4KB）を出力します。元画像と一緒にAIチャットへ渡すことで、1ターン1枚生成（3工程）＋開幕カウントダウン＆暗転フェード搭載の試作ゲームを出力できます。</p>
+                </div>
+
+                <!-- コピー ＆ JSON保存ボタン -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button type="button" onclick="copyBlueprintJSON()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-sm font-bold shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2">
+                        <span>📋 青写真JSONをコピー</span>
+                    </button>
+                    <button type="button" onclick="downloadBlueprintJSON()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-bold shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2">
+                        <span>💾 青写真JSONを保存</span>
+                    </button>
+                </div>
+
+                <!-- ゲーム生成・プレイフロー（v3.1ベース 3工程ターン制） -->
+                <div class="p-3.5 rounded-xl bg-indigo-950/50 border border-indigo-500/30 flex items-start gap-2.5">
+                    <div class="text-base leading-none mt-0.5">🚀</div>
+                    <div class="text-[11px] text-slate-300 leading-relaxed space-y-1.5">
+                        <strong class="text-indigo-300 text-xs block">AI試作フロー（Zero-Base64 3工程ターン制）</strong>
+                        <p><strong>【Turn 1】</strong> チャットに<strong>「元画像（添付）」</strong>と<strong>「青写真JSON」</strong>を送信 → <code class="text-cyan-300 bg-slate-900 px-1 rounded">pattern_1</code> を1枚生成・保存</p>
+                        <p><strong>【Turn 2】</strong> チャットに<strong>「次」</strong>と送信 → <code class="text-cyan-300 bg-slate-900 px-1 rounded">pattern_2</code>（重複なし）を1枚生成・保存</p>
+                        <p><strong>【Turn 3】</strong> チャットに<strong>「次」</strong>と送信 → <code class="text-cyan-300 bg-slate-900 px-1 rounded">pattern_3</code>（重複なし）を1枚生成・保存</p>
+                        <p><strong>【Turn 4】</strong> チャットに<strong>「アプリを作って」</strong>と送信 → 出力HTMLで4枚ドロップ試作プレイ！</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: 編集（editor.html）連携用・正解座標データ抽出＆保存 -->
+            <section class="glass-card rounded-2xl p-5 shadow-xl flex flex-col gap-3.5 border-amber-500/30">
+                <div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">STEP 4. 編集（editor.html）連携用・座標抽出</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">次工程データ受け渡し</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Turn 4 でAIが出力したHTMLソース（またはJSON配列）を貼り付けると、15箇所の正解座標データ（x, y, size, label, rank）と設定を自動抽出し、<code class="text-amber-300">editor.html</code> で読み込める連携用JSONファイルとして保存できます。</p>
+                </div>
+
+                <textarea id="ai-html-input" rows="3" placeholder="Turn 4 でAIが出力したHTMLコード全体、または座標配列データをここに貼り付け..." class="w-full bg-slate-950/90 border border-slate-700 rounded-xl p-2.5 text-[11px] font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500"></textarea>
+
+                <div class="flex items-center justify-between gap-2">
+                    <span id="extract-status" class="text-[11px] text-slate-400">未解析（貼り付け後に抽出ボタンを押してください）</span>
+                    <button type="button" onclick="extractAndDownloadCoordsJSON()" class="py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-white text-xs font-bold shadow-lg shadow-amber-600/25 transition flex items-center gap-1.5 shrink-0">
+                        <span>📤 編集用・座標JSONを抽出保存</span>
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 border border-emerald-500/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="toast-message">コピーしました</span>
+        </div>
+    </div>
+
+    <!-- 使い方ヘルプモーダル -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h3 class="text-base font-bold text-white">アハ体験！青写真メーカー V4.0（試作）の使い方</h3>
+                <button type="button" onclick="toggleHelpModal(false)" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <p><strong>1. Zero-Base64＆1ターン1枚生成（3工程）：</strong><br>JSONにもHTMLコードにもBase64文字列を一切含めず、Turn 1〜3で元画像をもとに1枚ずつ変化後画像を生成・保存することで、構図破綻やトークン途中切れをゼロにします。</p>
+                <p><strong>2. 開幕カウントダウン＆暗転フェード遷移：</strong><br>ゲーム開始時の「3→2→1→START!」カウントダウン（暗転・低コントラスト状態からの復帰）と、フェーズ切替時の暗転フェードアウトにより、瞬間切り替え（「パカパカ法」）によるネタバレを完全に防ぎます。</p>
+                <p><strong>3. 試作 → 編集 → 体験 の3アプリ連携：</strong><br>本画面（試作）でAIが生成したHTMLから正解座標JSONを抽出保存し、上部タブの「🛠️ 編集（editor.html）」へ読み込むことで、画像圧縮・座標微調整・解説文入力・配布用Base64カセット作成へスムーズに引き継げます。</p>
+            </div>
+            <div class="mt-5 text-right">
+                <button type="button" onclick="toggleHelpModal(false)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">閉じる</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentDifficulty = 'NORMAL';
+
+        /**
+         * 難易度モードの切り替え
+         */
+        function setDifficulty(mode) {
+            currentDifficulty = mode;
+            const btnNormal = document.getElementById('btn-diff-normal');
+            const btnHard = document.getElementById('btn-diff-hard');
+
+            if (mode === 'NORMAL') {
+                btnNormal.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-indigo-600/20 border-indigo-500 text-white shadow-lg shadow-indigo-500/10";
+                btnHard.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-slate-900/60 border-slate-700 text-slate-400 hover:border-slate-500";
+            } else {
+                btnHard.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-pink-600/20 border-pink-500 text-white shadow-lg shadow-pink-500/10";
+                btnNormal.className = "p-3 rounded-xl border-2 text-left transition flex flex-col justify-between bg-slate-900/60 border-slate-700 text-slate-400 hover:border-slate-500";
+            }
+
+            const tolSelect = document.getElementById('param-tolerance');
+            tolSelect.value = (mode === 'NORMAL') ? '0.35' : '0.50';
+        }
+
+        /**
+         * マスターブループリントJSON文字列の生成
+         * （V3.1ベース・Zero-Base64 3工程ターン制 ＋ 開幕カウントダウン＆暗転フェード遷移仕様統合）
+         */
+        function generateBlueprintJSON() {
+            const morphSec = parseInt(document.getElementById('param-morph-sec').value, 10);
+            const tolerance = parseFloat(document.getElementById('param-tolerance').value);
+            const zoomStartPhase = parseInt(document.getElementById('param-zoom-phase').value, 10);
+            const clearMessage = document.getElementById('param-clear-msg').value.trim() || "全5箇所発見！素晴らしい観察眼です！";
+
+            const difficultySpec = currentDifficulty === 'NORMAL'
+                ? {
+                    mode: "NORMAL",
+                    description: "色変更3箇所 ＋ アイテム追加1箇所 ＋ アイテム消去1箇所（うち1箇所は超高難易度・Rank 5）",
+                    breakdown: { color_change: 3, item_add: 1, item_remove: 1, ultra_hard_slot: 1 }
+                }
+                : {
+                    mode: "HARD",
+                    description: "色変更3箇所 ＋ 柄・模様変更2箇所（増減なしの純粋アハ体験・うち1箇所は超高難易度・Rank 5）",
+                    breakdown: { color_change: 3, pattern_change: 2, ultra_hard_slot: 1 }
+                };
+
+            const blueprint = {
+                blueprint_meta: {
+                    engine_name: "aha_blueprint_maker",
+                    version: "V4.0",
+                    architecture: "Zero-Base64 Lightweight JSON + Step-by-Step 1-Image-Per-Turn Generation + Client-Side FileReader Drop + Pixel Fingerprint Auto-Matching + Countdown & Blackout Fade",
+                    target_platform: "Gemini Canvas (Single-File HTML)"
+                },
+                ai_execution_workflow: {
+                    system_constraints: [
+                        "【重要制約1：1ターン1枚生成】画像生成ツールは1ターンにつき1枚のみ呼び出すこと。複数枚の同時・連続生成は絶対に行わないこと。",
+                        "【重要制約2：ネタバレ解説の厳禁】Turn 1〜3で変化後画像を生成した際、チャット本文で『どこを変えたか（5箇所の解説・ヒント・位置・内容）』を一切書かないこと。定型文『pattern_X を生成しました。画像を保存して「次」と入力してください。』のみを出力すること。",
+                        "【重要制約3：単一1:1画像出力】画像生成プロンプトには『チャットに添付された元画像の構図・背景・画風を完全に維持した単一の1:1画像として出力すること。左右分割・並置比較・枠線・文字ロゴは禁止。』を必ず含めること。",
+                        "【重要制約4：Zero-Base64・完全クライアント読込】元画像（変化前 1枚）と変化後画像（3枚）はすべてブラウザ側の <input type='file'> / ドラッグ＆ドロップ（FileReader API）から読み込む構造にし、HTML内にBase64文字列を一切埋め込まないこと。"
+                    ],
+                    turn_by_turn_execution_protocol: {
+                        turn_1_initial_submission: `本JSONと元画像（ビジュアル添付）が送信された最初のターンでは、添付された元画像をもとに pattern_1（${difficultySpec.description}）の『変化後画像』を1枚だけ生成して出力し、変更点の解説は一切書かずに『pattern_1 を生成しました。画像を保存して「次」と入力してください。』とのみ返信すること。`,
+                        turn_2_user_says_next: "ユーザーが「次」「2枚目」等の続行指示を送ったら、pattern_1と変化箇所が重複しない pattern_2（変化5箇所）の『変化後画像』を1枚だけ生成して出力し、解説なしで『pattern_2 を生成しました。画像を保存して「次」と入力してください。』とのみ返信すること。",
+                        turn_3_user_says_next: "ユーザーが「次」「3枚目」等の続行指示を送ったら、pattern_1・pattern_2と変化箇所が重複しない pattern_3（変化5箇所）の『変化後画像』を1枚だけ生成して出力し、解説なしで『pattern_3 を生成しました。画像を保存して「アプリを作って」と入力してください。』とのみ返信すること。",
+                        turn_4_user_says_build_app: "ユーザーが「アプリを作って」「HTMLを出力して」等と指示したら、生成済み3パターン（pattern_1〜3、計15箇所）の正規化座標データ（PATTERNS配列：patternId, differences: [{x, y, size, label, rank}]）を定義し、Base64文字列を一切含まない軽量単一HTMLファイル（タイトル画面に『① 元画像（変化前 1枚）読込』と『② 変化後画像（3枚）一括ドロップ』、ピクセル差分自動マッチング、開幕3→2→1→START!カウントダウン、暗転フェード遷移を搭載）をCanvasに出力すること。"
+                    }
+                },
+                pattern_design_rules: {
+                    anchor_requirement: "各パターンの rank 1（最もわかりやすい変化）は、他パターンと座標が被らずRGB値が大きく変化する固有のアンカー変化として配置し、ピクセル差分マッチングの識別精度を最大化すること。",
+                    difficulty: difficultySpec
+                },
+                pixel_fingerprint_matching_spec: {
+                    purpose: "ユーザーがブラウザ上で読み込んだ「元画像（1枚）」と「変化後画像（3枚）」を、ファイル名やドロップ順に依存せず正しい5箇所の正解座標セット（pattern_1 / pattern_2 / pattern_3）と自動ペアリングする。",
+                    algorithm: [
+                        "1. 読み込まれた元画像（変化前）と3枚の変化後画像を、非表示のオフスクリーン <canvas> 上に同一の正方形解像度（512x512、長方形の場合は中央1:1クロップ）で描画して ImageData を取得する。",
+                        "2. 定義された3セットの座標エリア（x, y, size）内におけるピクセルごとのRGB差分合計（|ΔR| + |ΔG| + |ΔB|）を高速スキャンし変化スコアを算出する。",
+                        "3. 最も変化スコアが高い座標セットと変化後画像を1対1で自動紐付けし、変化後画像のサムネイル等を一切表示せず内部メモリ（imagePool）へ格納する。"
+                    ]
+                },
+                game_parameters: {
+                    deck_size: 3,
+                    differences_per_stage: 5,
+                    total_differences_across_deck: 15,
+                    morph_duration_sec: morphSec,
+                    judgment_tolerance: tolerance,
+                    rescue_zoom_start_phase: zoomStartPhase,
+                    rescue_zoom_target_coverage: 0.40,
+                    clear_message: clearMessage
+                },
+                screen_flow: {
+                    title_screen: {
+                        elements: [
+                            "ゲームタイトルロゴ・難易度バッジ表示",
+                            "①［🖼️ 元画像（変化前 1枚）を選択 / ドロップ］エリア（1:1中央クロップ処理・確認サムネイル表示可）",
+                            "②［📂 変化後画像（3枚）を一括選択 / ドロップ］エリア（ネタバレ防止のためサムネイル非表示）"
+                        ],
+                        transition_rule: "元画像1枚と変化後画像3枚の両方がセットされた瞬間に、バックグラウンドでピクセル差分マッチングとシャッフル抽選を実行し、変化後画像を1フレームもプレビュー表示せずに開幕カウントダウン画面へ遷移する。"
+                    },
+                    opening_countdown: {
+                        purpose: "読込直後の不意打ちスタートを防ぎ、プレイヤーの視線を画面中央へ集中させてからモーフィングを開始する。",
+                        sequence: [
+                            "1. 画面全体を暗いオーバーレイ（opacity: 0.85, background: #020617）で覆い、背景の元画像（変化前 0%）は低明度・低コントラスト（brightness(0.35) contrast(0.75)）状態で待機させる。",
+                            "2. Web Audio API のカウント音とともに、中央に大きく『3』→『2』→『1』を各0.8秒間隔でアニメーション表示する。",
+                            "3. 続いて『START!』を0.5秒表示すると同時にオーバーレイをフェードアウトさせ、元画像の明度・コントラストを通常値（1.0）へ戻して PHASE 1 のモーフィング（状態A）を開始する。"
+                        ]
+                    },
+                    gameplay_deck_mode: {
+                        canvas_aspect_ratio: "1:1 (Square)",
+                        blackout_fade_transition: {
+                            purpose: "PHASE 1 終了後（変化後画像 100%）から［Repeat］や［リトライ］で変化前画像（0%）へ戻る際、画像が瞬時に切り替わって変化箇所がバレる現象（「パカパカ法」によるネタバレ）を完全に防止する。",
+                            sequence: [
+                                "1. ［Repeat］または［この問題にリトライ］押下時、即座にタップ操作をロックし、キャンバス上の黒幕オーバーレイを 0.45秒かけて opacity: 0 → 1 へ暗転フェードインさせる。",
+                                "2. 画面が完全に真っ暗（opacity: 1）になった瞬間にのみ、モーフィング進行度を 0%（変化前画像）へリセットし、必要であればレスキューズーム座標（PHASE " + zoomStartPhase + " 以降）を適用する。",
+                                "3. 0.25秒の暗転ホールド後、黒幕オーバーレイを 0.45秒かけて opacity: 1 → 0 へフェードアウトさせながら次フェーズのモーフィングを開始する。"
+                            ]
+                        },
+                        state_a_morphing: `${morphSec}秒かけて変化前画像から変化後画像へ線形補間モーフィング。この間は画面タップおよび下部3ボタンすべてロック。`,
+                        state_b_thinking: `${morphSec}秒経過後にロック解除。［Repeat］と［give up］ボタンを有効化。発見済みエリアは白丸で固定表示し、画面タップで固定サイズの赤丸を1個だけ配置・ドラッグ移動・ダブルタップ消去できる。赤丸配置後に［Judge］を有効化。`,
+                        state_c_judge: "［Judge］押下時、画面前面に大きく◯または✕をWeb Audio API効果音と解説文付きでオーバーレイ表示。画面タップで状態Bへ戻る（5箇所発見でステージクリア）。",
+                        rescue_zoom: `PHASE ${zoomStartPhase} 以降、［Repeat］で次フェーズへ進む際は暗転完了中に未発見箇所のうち簡単な順（rank 1→5）に1箇所ずつ、変化部分が画面の約40%を占める倍率まで自動ズームしてモーフィング。`,
+                        ui_controls: {
+                            guide_text: "タップで赤丸配置 / ドラッグ移動 / ダブルタップで赤丸消去",
+                            buttons: ["Repeat", "Judge", "give up"]
+                        }
+                    },
+                    result_screen: {
+                        elements: [
+                            "ステージクリアフェーズ数・正解数・clear_messageの表示",
+                            "［▶ 次の問題へ（残り X 問）］ボタン（未プレイのデッキ画像があれば表示）",
+                            "［🔄 この問題にリトライ］ボタン（暗転フェード遷移で PHASE 1 へ戻る）"
+                        ],
+                        next_stage_action: "最初に読み込んだ3枚デッキの未プレイ画像を自動セットし、開幕カウントダウンを経て次のモーフィングを開始する。",
+                        retry_action: "現在の画像セットのまま、暗転フェード遷移を挟んでフェーズ数・正解数・発見済み白丸をリセットし PHASE 1 から再挑戦する。",
+                        all_clear_state: "全3ステージ完了時は『全3ステージ（計15箇所）完全制覇！』のコンプリート演出と、3問再シャッフルボタン・新規画像リセットボタンを表示する。"
+                    }
+                }
+            };
+
+            return JSON.stringify(blueprint, null, 2);
+        }
+
+        // =========================================================================
+        // クリップボードコピー ＆ ファイルダウンロード保存
+        // =========================================================================
+        function copyBlueprintJSON() {
+            const jsonStr = generateBlueprintJSON();
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = jsonStr;
+            tempTextarea.style.position = 'fixed';
+            tempTextarea.style.left = '-9999px';
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            tempTextarea.setSelectionRange(0, 999999);
+            try {
+                document.execCommand('copy');
+                showToast("試作用・超軽量青写真JSONをコピーしました！");
+            } catch (err) {
+                showToast("コピーに失敗しました。保存ボタンをご利用ください。");
+            }
+            document.body.removeChild(tempTextarea);
+        }
+
+        function downloadBlueprintJSON() {
+            const jsonStr = generateBlueprintJSON();
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const diffTag = currentDifficulty.toLowerCase();
+            const filename = `aha_blueprint_prototype_${diffTag}.json`;
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`${filename} を保存しました！`);
+        }
+
+        // =========================================================================
+        // 編集（editor.html）連携用：AI出力HTML/テキストから正解座標JSONを抽出・保存
+        // =========================================================================
+        function extractAndDownloadCoordsJSON() {
+            const rawText = document.getElementById('ai-html-input').value.trim();
+            const statusEl = document.getElementById('extract-status');
+
+            if (!rawText) {
+                statusEl.className = "text-[11px] text-rose-400 font-bold";
+                statusEl.innerText = "⚠️ HTMLコードまたは座標データを貼り付けてください。";
+                showToast("貼り付け欄が空です");
+                return;
+            }
+
+            let extractedPatterns = null;
+
+            // 1. 直接JSONパースを試行
+            try {
+                const parsed = JSON.parse(rawText);
+                if (Array.isArray(parsed)) {
+                    extractedPatterns = parsed;
+                } else if (parsed && Array.isArray(parsed.patterns)) {
+                    extractedPatterns = parsed.patterns;
+                }
+            } catch (e) {
+                // HTMLコード内のJS配列定義を検索して抽出
+            }
+
+            // 2. HTMLコード内の const PATTERNS = [...] や patterns: [...] を抽出
+            if (!extractedPatterns) {
+                const arrayMatch = rawText.match(/(?:const|let|var)\s+(?:PATTERNS|patterns|STAGE_DATA|stages)\s*=\s*(\[[\s\S]*?\]);/);
+                if (arrayMatch && arrayMatch[1]) {
+                    try {
+                        // 安全なサンドボックス評価（JSONライクなJS配列リテラル対応）
+                        const fn = new Function(`return (${arrayMatch[1]});`);
+                        const candidate = fn();
+                        if (Array.isArray(candidate) && candidate.length > 0) {
+                            extractedPatterns = candidate;
+                        }
+                    } catch (err) {
+                        // フォールバックへ
+                    }
+                }
+            }
+
+            // 3. 個別の { x: ..., y: ..., size: ..., label: ... } オブジェクト群を正規表現で救出
+            if (!extractedPatterns) {
+                const itemRegex = /\{\s*(?:["']?id["']?\s*:\s*[^,]+,\s*)?["']?x["']?\s*:\s*([0-9.]+)\s*,\s*["']?y["']?\s*:\s*([0-9.]+)\s*,\s*["']?size["']?\s*:\s*([0-9.]+)\s*,\s*["']?label["']?\s*:\s*["']([^"']+)["'](?:\s*,\s*["']?rank["']?\s*:\s*([1-5]))?[^}]*\}/g;
+                const items = [];
+                let m;
+                while ((m = itemRegex.exec(rawText)) !== null) {
+                    items.push({
+                        x: parseFloat(m[1]),
+                        y: parseFloat(m[2]),
+                        size: parseFloat(m[3]),
+                        label: m[4],
+                        rank: m[5] ? parseInt(m[5], 10) : ((items.length % 5) + 1),
+                        commentary: ""
+                    });
+                }
+                if (items.length > 0) {
+                    extractedPatterns = [];
+                    for (let i = 0; i < items.length; i += 5) {
+                        extractedPatterns.push({
+                            pattern_id: `pattern_${Math.floor(i / 5) + 1}`,
+                            differences: items.slice(i, i + 5)
+                        });
+                    }
+                }
+            }
+
+            if (!extractedPatterns || extractedPatterns.length === 0) {
+                statusEl.className = "text-[11px] text-rose-400 font-bold";
+                statusEl.innerText = "❌ 座標データ（x, y, size, label）を検出できませんでした。";
+                showToast("座標データの抽出に失敗しました");
+                return;
+            }
+
+            // 正規化（editor.html でそのまま読み込める統一スキーマへ整形）
+            const normalizedPatterns = extractedPatterns.map((pat, idx) => {
+                const diffs = Array.isArray(pat.differences) ? pat.differences : (Array.isArray(pat.items) ? pat.items : []);
+                return {
+                    pattern_id: pat.pattern_id || pat.id || `pattern_${idx + 1}`,
+                    differences: diffs.map((d, dIdx) => ({
+                        x: typeof d.x === 'number' ? d.x : 0.5,
+                        y: typeof d.y === 'number' ? d.y : 0.5,
+                        size: typeof d.size === 'number' ? d.size : 0.12,
+                        label: d.label || `変化箇所 ${dIdx + 1}`,
+                        rank: typeof d.rank === 'number' ? d.rank : (dIdx + 1),
+                        commentary: d.commentary || d.description || ""
+                    }))
+                };
+            });
+
+            const totalDiffs = normalizedPatterns.reduce((sum, p) => sum + p.differences.length, 0);
+
+            const editorBridgePayload = {
+                schema_version: "aha-coords-bridge-v1",
+                exported_from: "index.html (prototype)",
+                exported_at: new Date().toISOString(),
+                game_parameters: {
+                    difficulty: currentDifficulty,
+                    morph_duration_sec: parseInt(document.getElementById('param-morph-sec').value, 10),
+                    judgment_tolerance: parseFloat(document.getElementById('param-tolerance').value),
+                    rescue_zoom_start_phase: parseInt(document.getElementById('param-zoom-phase').value, 10),
+                    clear_message: document.getElementById('param-clear-msg').value.trim() || "全5箇所発見！素晴らしい観察眼です！"
+                },
+                patterns: normalizedPatterns
+            };
+
+            const jsonStr = JSON.stringify(editorBridgePayload, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const diffTag = currentDifficulty.toLowerCase();
+            const filename = `aha_coords_for_editor_${diffTag}.json`;
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            statusEl.className = "text-[11px] text-emerald-400 font-bold";
+            statusEl.innerText = `✅ ${normalizedPatterns.length}パターン・計${totalDiffs}箇所の座標を抽出保存しました！`;
+            showToast(`${filename}（計${totalDiffs}箇所）を保存しました！`);
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function toggleHelpModal(show) {
+            const modal = document.getElementById('help-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
